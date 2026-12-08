@@ -1,0 +1,2475 @@
+<!doctype html>
+<!-- © 2026 RyoOwl Sensei / Virtual Science Lab https://shiromaru-lab.pages.dev/ - Terms of Use: /terms-en.html -->
+<html lang="en">
+  <head>
+    <!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-X8L9551TT9"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-X8L9551TT9');
+</script>
+<meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>AR Star Chart</title>
+<meta name="description" content="An AR star chart for exploring stars and constellations in the real sky. A free astronomy learning tool for junior high science that also works on tablets.">
+    <style>
+      * { box-sizing: border-box; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        font-family: "Noto Sans", "Segoe UI", "Helvetica Neue", sans-serif;
+        background: #04060e;
+        color: #e8eefc;
+        overflow: hidden;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      button, select, summary { min-height: 2.75rem; }
+      input[type="range"] { min-height: 2.25rem; }
+
+      #sky { position: fixed; inset: 0; width: 100%; height: 100dvh; display: block; touch-action: none; cursor: grab; }
+      #sky:active { cursor: grabbing; }
+
+      /* ---------- top bar (thin, floating) ---------- */
+      #topBar {
+        position: fixed; top: 0; left: 0; right: 0; z-index: 12;
+        display: flex; align-items: center; gap: 0.6rem;
+        padding: max(0.35rem, env(safe-area-inset-top)) 0.6rem 0.35rem;
+        background: rgba(5, 9, 20, 0.55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+        border-bottom: 1px solid rgba(70, 99, 156, 0.35);
+        transition: opacity .25s, transform .25s;
+      }
+      #hud { flex: 1; min-width: 0; pointer-events: none; line-height: 1.25; text-shadow: 0 1px 6px rgba(0,0,0,0.9); }
+      #hudTime { font-size: 0.98rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      #hudDir { color: #b9c8e8; font-size: 0.72rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      #hudLoc { display: none; }
+      #hudLive { color: #8be0a4; font-weight: 700; }
+      #btnAR {
+        flex: 0 0 auto; border-radius: 999px; border: 1px solid #3d5a8a;
+        background: rgba(20, 38, 74, 0.9); color: #e8eefc; font-size: 0.85rem; font-weight: 700;
+        padding: 0 0.8rem; cursor: pointer; min-height: 2.4rem; white-space: nowrap;
+      }
+      #btnAR.active { background: #2b6cb0; border-color: #6db3f2; color: #fff; }
+
+      /* ---------- guide bar ---------- */
+      #guideBar {
+        position: fixed; top: calc(max(0.35rem, env(safe-area-inset-top)) + 3.1rem); left: 50%; transform: translateX(-50%);
+        z-index: 6; display: none; align-items: center; gap: 0.6rem;
+        background: rgba(10, 22, 44, 0.92); border: 1px solid #f5c542;
+        color: #ffe9a8; border-radius: 999px; padding: 0.35rem 0.5rem 0.35rem 1rem;
+        font-size: 0.95rem; font-weight: 700; max-width: 92vw;
+        box-shadow: 0 4px 18px rgba(0,0,0,0.5);
+      }
+      #guideBar.show { display: flex; }
+      #guideBar button {
+        background: #f5c542; color: #231a02; border: none; border-radius: 999px;
+        font-weight: 700; padding: 0 0.9rem; cursor: pointer; font-size: 0.9rem;
+      }
+      /* ---------- mark-mode bar (small and unobtrusive) ---------- */
+      #markBar {
+        position: fixed; top: calc(max(0.35rem, env(safe-area-inset-top)) + 2.95rem); left: 50%; transform: translateX(-50%);
+        z-index: 7; display: none; align-items: center; gap: 0.35rem; flex-wrap: nowrap; justify-content: center;
+        background: rgba(8, 12, 22, 0.66); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+        border: 1px solid rgba(245, 197, 66, 0.5);
+        color: #d9c98d; border-radius: 999px; padding: 0.16rem 0.28rem 0.16rem 0.6rem;
+        font-size: 0.78rem; font-weight: 600; max-width: 92vw; white-space: nowrap;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+      }
+      #markBar.show { display: flex; }
+      #markBar button {
+        background: rgba(245, 197, 66, 0.88); color: #231a02; border: none; border-radius: 999px;
+        font-weight: 700; padding: 0 0.6rem; cursor: pointer; font-size: 0.78rem;
+        min-height: 1.85rem; height: 1.85rem; line-height: 1;
+      }
+      #markBar #btnMarkModeOff {
+        background: transparent; color: #d9c98d; border: 1px solid rgba(245, 197, 66, 0.5);
+      }
+      body.ui-hidden #markBar { display: none !important; }
+
+      /* ---------- toast ---------- */
+      #toast {
+        position: fixed; left: 50%; top: 4rem; transform: translateX(-50%) translateY(-8px);
+        z-index: 30; background: rgba(12, 20, 38, 0.95); border: 1px solid #3d5a8a;
+        color: #e8eefc; padding: 0.7rem 1.1rem; border-radius: 0.7rem; font-size: 0.95rem;
+        opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; max-width: 90vw; text-align: center;
+      }
+      #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+      /* ---------- settings sheet ---------- */
+      #settings {
+        position: fixed; left: 0.5rem; right: 0.5rem; bottom: calc(4.3rem + env(safe-area-inset-bottom)); z-index: 26;
+        background: rgba(9, 15, 30, 0.97); border: 1px solid #33507f; border-radius: 1rem;
+        padding: 0.7rem 0.9rem 0.9rem;
+        max-height: 72dvh; overflow-y: auto;
+        box-shadow: 0 12px 40px rgba(0,0,0,0.55);
+      }
+      #settings[hidden] { display: none; }
+      .setHead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.3rem; }
+      .setHead span { font-size: 1.1rem; font-weight: 700; }
+      #btnSettingsClose {
+        width: 2.75rem; height: 2.75rem; border-radius: 50%; border: 1px solid #3d5a8a;
+        background: #14264a; color: #e8eefc; font-size: 1.3rem; cursor: pointer;
+      }
+      #settings input[type="number"] {
+        width: 6.2rem; font-size: 1rem; border-radius: 0.5rem; border: 1px solid #3d5a8a;
+        background: #101c36; color: #e8eefc; padding: 0.45rem 0.5rem; min-height: 2.5rem;
+      }
+      #settings .actbtn {
+        border-radius: 0.55rem; border: 1px solid #3d5a8a; background: #14264a; color: #e8eefc;
+        font-weight: 700; padding: 0 0.9rem; cursor: pointer; font-size: 0.95rem;
+      }
+      .setbtn {
+        border-radius: 999px; border: 1px solid #3d5a8a; background: #0c1730; color: #dceaff;
+        font-size: 0.95rem; font-weight: 700; padding: 0 1rem; cursor: pointer; min-height: 2.5rem;
+      }
+      @media (min-width: 760px) {
+        #settings { left: 50%; right: auto; transform: translateX(-50%); width: min(36rem, 94vw); bottom: 5rem; }
+      }
+
+      /* ---------- info card ---------- */
+      #card {
+        position: fixed; z-index: 20; left: 50%; top: 4rem; transform: translateX(-50%);
+        width: min(22rem, 92vw);
+        background: rgba(10, 17, 34, 0.96); border: 1px solid #46639c; border-radius: 1rem;
+        padding: 1rem 1.1rem 0.9rem; box-shadow: 0 10px 34px rgba(0,0,0,0.6);
+        display: none;
+      }
+      #card.show { display: block; }
+      #card h3 { margin: 0 2rem 0.4rem 0; font-size: 1.35rem; color: #fff; }
+      #card dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 0.9rem; font-size: 1rem; }
+      #card dt { color: #93a7cf; }
+      #card dd { margin: 0; font-weight: 500; }
+      #cardClose {
+        position: absolute; top: 0.45rem; right: 0.45rem; width: 2.75rem; height: 2.75rem;
+        background: transparent; border: none; color: #b9c8e8; font-size: 1.5rem; cursor: pointer; border-radius: 50%;
+      }
+
+      /* ---------- bottom toolbar (thin, floating, icon-first) ---------- */
+      #toolbar {
+        position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(0.5rem + env(safe-area-inset-bottom)); z-index: 12;
+        display: flex; align-items: stretch; gap: 0.15rem;
+        background: rgba(7, 12, 24, 0.72); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+        border: 1px solid rgba(70, 99, 156, 0.45); border-radius: 999px;
+        padding: 0.3rem; box-shadow: 0 8px 28px rgba(0,0,0,0.5);
+        max-width: 96vw;
+        transition: opacity .25s, transform .25s;
+      }
+      .toolbtn {
+        flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.05rem;
+        min-width: 3.6rem; min-height: 3rem; padding: 0.25rem 0.45rem;
+        border: none; border-radius: 999px; background: transparent; color: #b9c8e8;
+        font-size: 0.68rem; font-weight: 700; cursor: pointer; white-space: nowrap;
+      }
+      .toolbtn .ic { font-size: 1.25rem; line-height: 1.15; }
+      .toolbtn.active { background: #2b6cb0; color: #fff; }
+      .toolbtn:active { transform: translateY(1px); }
+
+      /* ---------- overlay sheets (open only when needed) ---------- */
+      .sheet {
+        position: fixed; left: 0.5rem; right: 0.5rem; bottom: calc(4.6rem + env(safe-area-inset-bottom)); z-index: 24;
+        background: rgba(9, 15, 30, 0.97); border: 1px solid #33507f; border-radius: 1rem;
+        padding: 0.7rem 0.9rem 0.85rem; box-shadow: 0 12px 40px rgba(0,0,0,0.55);
+        max-height: 62dvh; overflow-y: auto;
+      }
+      .sheet[hidden] { display: none; }
+      .sheetHead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.35rem; }
+      .sheetHead span { font-size: 1.02rem; font-weight: 700; }
+      .sheetClose {
+        width: 2.5rem; height: 2.5rem; min-height: 2.5rem; border-radius: 50%; border: 1px solid #3d5a8a;
+        background: #14264a; color: #e8eefc; font-size: 1.2rem; cursor: pointer;
+      }
+      @media (min-width: 760px) {
+        .sheet { left: 50%; right: auto; transform: translateX(-50%); width: min(34rem, 94vw); }
+      }
+
+      /* ---------- show-UI button (immersive mode) ---------- */
+      #btnShowUI {
+        position: fixed; right: 0.7rem; bottom: calc(0.7rem + env(safe-area-inset-bottom)); z-index: 15;
+        width: 3rem; height: 3rem; border-radius: 50%;
+        border: 1px solid rgba(109, 179, 242, 0.6); background: rgba(10, 20, 40, 0.55);
+        color: #dceaff; font-size: 1.3rem; cursor: pointer;
+        display: none; align-items: center; justify-content: center;
+        backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+      }
+      body.ui-hidden #topBar, body.ui-hidden #toolbar { opacity: 0; transform: translateY(-6px); pointer-events: none; }
+      body.ui-hidden #toolbar { transform: translateX(-50%) translateY(6px); }
+      body.ui-hidden #btnShowUI { display: flex; }
+      body.ui-hidden #guideBar, body.ui-hidden #card { display: none !important; }
+
+      .row { display: flex; align-items: center; gap: 0.5rem; margin: 0.3rem 0; flex-wrap: wrap; }
+      .row .lab { font-size: 0.9rem; color: #a9bce0; min-width: 2.6rem; font-weight: 700; }
+      .row input[type="range"] { flex: 1; min-width: 7rem; accent-color: #6db3f2; }
+      .row select {
+        flex: 1; min-width: 9rem; font-size: 1rem; border-radius: 0.55rem;
+        background: #101c36; color: #e8eefc; border: 1px solid #3d5a8a; padding: 0 0.6rem;
+      }
+      .btnrow { flex-wrap: wrap; }
+      .btnrow button {
+        flex: 1 0 auto; border-radius: 0.6rem; border: 1px solid #3d5a8a;
+        background: #14264a; color: #e8eefc; font-size: 0.98rem; font-weight: 700;
+        padding: 0 0.9rem; cursor: pointer; white-space: nowrap;
+      }
+      .btnrow button.active { background: #2b6cb0; border-color: #6db3f2; color: #fff; }
+      .btnrow button:active { transform: translateY(1px); }
+      .chips { gap: 0.45rem; }
+      .chip {
+        border-radius: 999px; border: 1px solid #3d5a8a; background: #0c1730; color: #8fa3c8;
+        font-size: 0.95rem; font-weight: 700; padding: 0 1rem; cursor: pointer; min-height: 2.5rem;
+      }
+      .chip.on { background: #1d3a6e; color: #dceaff; border-color: #6db3f2; }
+      #timeLabel { font-size: 1rem; font-weight: 700; min-width: 3.4rem; text-align: right; font-variant-numeric: tabular-nums; }
+      #locLabel { font-size: 0.92rem; color: #dceaff; }
+      .note { font-size: 0.82rem; color: #7e93bd; line-height: 1.5; margin: 0.3rem 0; }
+      .val { font-size: 0.95rem; font-weight: 700; min-width: 3rem; text-align: right; font-variant-numeric: tabular-nums; }
+
+      /* ---------- start overlay ---------- */
+      #start {
+        position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center;
+        background: rgba(3, 5, 12, 0.55); padding: 1rem;
+      }
+      #start.hide { display: none; }
+      .startCard {
+        width: min(30rem, 94vw); background: rgba(9, 15, 30, 0.96); border: 1px solid #33507f;
+        border-radius: 1.2rem; padding: 1.4rem 1.3rem 1.2rem; box-shadow: 0 18px 50px rgba(0,0,0,0.65);
+      }
+      .startCard h2 { margin: 0 0 0.6rem; font-size: 1.45rem; line-height: 1.35; }
+      .startCard p { margin: 0.5rem 0; line-height: 1.65; font-size: 0.98rem; color: #c6d4f2; }
+      .startCard button {
+        display: block; width: 100%; margin-top: 0.7rem; border-radius: 0.8rem; cursor: pointer;
+        font-size: 1.08rem; font-weight: 700; padding: 0.85rem 1rem; border: 1px solid #6db3f2;
+        background: #2b6cb0; color: #fff; min-height: 3.4rem;
+      }
+      .startCard button.sub { background: #14264a; border-color: #3d5a8a; color: #e8eefc; }
+      .startCard .note { margin-top: 0.8rem; }
+
+      @media (min-width: 760px) {
+        #hudTime { font-size: 1.05rem; }
+        #card { bottom: auto; top: 4.2rem; left: auto; right: 1rem; transform: none; }
+        #toast { bottom: auto; top: 4.2rem; }
+        .toolbtn { min-width: 4.2rem; }
+      }
+      @media (max-width: 430px) {
+        .toolbtn { min-width: 2.62rem; padding: 0.25rem 0.12rem; font-size: 0.6rem; }
+        .toolbtn .ic { font-size: 1.05rem; }
+      }
+      /* ---------- toolbar button turns yellow in mark mode ---------- */
+      #btnOpenMark.active { background: #f5c542; color: #231a02; }
+      /* ---------- completion celebration ---------- */
+      #celebrate {
+        position: fixed; left: 50%; top: 38%; transform: translate(-50%,-50%) scale(0.92);
+        z-index: 35; width: min(24rem, 90vw); text-align: center; pointer-events: none;
+        background: rgba(8, 14, 30, 0.94); border: 2px solid #ffffff; border-radius: 1.1rem;
+        padding: 1.1rem 1rem 1rem; box-shadow: 0 0 34px rgba(255,255,255,0.35), 0 14px 40px rgba(0,0,0,0.6);
+        opacity: 0; transition: opacity .3s, transform .3s;
+      }
+      #celebrate.show { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+      #celebrate .big { font-size: 1.5rem; font-weight: 700; color: #fff; line-height: 1.4; margin: 0.2rem 0; }
+      #celebrate .sub { font-size: 0.95rem; color: #ffe9a8; font-weight: 700; line-height: 1.5; margin: 0.2rem 0 0; }
+      @media (prefers-reduced-motion: reduce) { #celebrate { transition: none; } }
+      /* ---------- star explorer list ---------- */
+      #listSummary {
+        display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;
+        background: #101c36; border: 1px solid #3d5a8a; border-radius: 0.7rem;
+        padding: 0.55rem 0.7rem; margin: 0.2rem 0 0.6rem;
+      }
+      #listSummary .bigNum { font-size: 1.25rem; font-weight: 700; color: #fff; }
+      #listSummary .subNum { font-size: 0.88rem; color: #b9c8e8; font-weight: 700; }
+      .figCard {
+        border: 1px solid #33507f; background: rgba(16, 28, 54, 0.65); border-radius: 0.8rem;
+        padding: 0.6rem 0.7rem 0.65rem; margin: 0 0 0.55rem;
+      }
+      .figCard.done { border-color: #ffffff; background: rgba(38, 52, 84, 0.85); box-shadow: 0 0 14px rgba(255,255,255,0.22); }
+      .figHead { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+      .figName { font-size: 1.05rem; font-weight: 700; color: #fff; }
+      .figBadge {
+        margin-left: auto; font-size: 0.82rem; font-weight: 700; border-radius: 999px;
+        padding: 0.18rem 0.6rem; border: 1px solid #3d5a8a; color: #b9c8e8; background: #0c1730; white-space: nowrap;
+      }
+      .figCard.done .figBadge { background: #ffffff; color: #101c36; border-color: #ffffff; }
+      .figBadge.progress { border-color: #f5c542; color: #ffe9a8; }
+      .figBar { height: 0.5rem; border-radius: 999px; background: #0a1326; border: 1px solid #2a4470; overflow: hidden; margin: 0.5rem 0 0.55rem; }
+      .figBarFill { height: 100%; background: #f5c542; border-radius: 999px; transition: width .3s; }
+      .figCard.done .figBarFill { background: #ffffff; }
+      .figStars { display: flex; flex-direction: column; gap: 0.3rem; }
+      .figStar {
+        display: flex; align-items: center; gap: 0.5rem;
+        background: rgba(9, 15, 30, 0.7); border: 1px solid #243a63; border-radius: 0.55rem;
+        padding: 0.32rem 0.5rem; min-height: 2.4rem;
+      }
+      .figStar .chk {
+        flex: 0 0 auto; width: 1.55rem; height: 1.55rem; border-radius: 50%;
+        display: flex; align-items: center; justify-content: center;
+        border: 2px solid #5b74a3; color: transparent; font-size: 0.95rem; font-weight: 700; background: transparent;
+      }
+      .figStar.found .chk { background: #f5c542; border-color: #f5c542; color: #231a02; }
+      .figStar .sname { font-size: 0.98rem; font-weight: 700; color: #8fa3c8; }
+      .figStar.found .sname { color: #ffe9a8; }
+      .figStar .scon { font-size: 0.8rem; color: #7e93bd; font-weight: 500; }
+      .figStar .guideBtn {
+        margin-left: auto; flex: 0 0 auto; min-height: 2.1rem; border-radius: 999px;
+        border: 1px solid #3d5a8a; background: #14264a; color: #dceaff;
+        font-size: 0.85rem; font-weight: 700; padding: 0 0.75rem; cursor: pointer; white-space: nowrap;
+      }
+      .figStar .foundLabel { margin-left: auto; font-size: 0.82rem; font-weight: 700; color: #f5c542; white-space: nowrap; }
+      .figDoneNote { font-size: 0.88rem; font-weight: 700; color: #ffffff; margin: 0.45rem 0 0; }
+      #markBar #btnMarkBarList {
+        background: transparent; color: #d9c98d; border: 1px solid rgba(245, 197, 66, 0.5);
+      }
+      /* ---------- title (earned by completing all patterns; shown on the start screen) ---------- */
+      .earnedTitleCard {
+        border: 1px solid #5b74a3; background: rgba(16, 28, 54, 0.8); border-radius: 0.8rem;
+        padding: 0.65rem 0.8rem; margin: 0.7rem 0 0.2rem; text-align: left;
+      }
+      .earnedTitleCard.earned { border-color: #f5c542; background: rgba(58, 46, 10, 0.55); box-shadow: 0 0 16px rgba(245, 197, 66, 0.25); }
+      .earnedTitleLabel { font-size: 0.82rem; font-weight: 700; color: #b9c8e8; }
+      .earnedTitleCard.earned .earnedTitleLabel { color: #ffe9a8; }
+      .earnedTitleName { font-size: 1.3rem; font-weight: 700; color: #8fa3c8; line-height: 1.35; margin: 0.15rem 0; }
+      .earnedTitleCard.earned .earnedTitleName { color: #f5c542; }
+      .earnedTitleDate { font-size: 0.85rem; color: #b9c8e8; line-height: 1.5; }
+      #listTitleBanner {
+        border: 2px solid #f5c542; background: rgba(58, 46, 10, 0.6); border-radius: 0.8rem;
+        padding: 0.7rem 0.8rem; margin: 0 0 0.6rem; text-align: center;
+      }
+      #listTitleBanner .tName { font-size: 1.2rem; font-weight: 700; color: #f5c542; line-height: 1.4; }
+      #listTitleBanner .tReport { font-size: 1.05rem; font-weight: 700; color: #ffffff; line-height: 1.5; margin-top: 0.25rem; }
+      #listTitleBanner .tDate { font-size: 0.82rem; color: #d9c98d; margin-top: 0.2rem; }
+      /* ---------- big celebration for earning the title ---------- */
+      #grandCelebrate {
+        position: fixed; left: 50%; top: 38%; transform: translate(-50%,-50%) scale(0.92);
+        z-index: 36; width: min(25rem, 92vw); text-align: center;
+        background: rgba(20, 16, 4, 0.96); border: 2px solid #f5c542; border-radius: 1.1rem;
+        padding: 1.2rem 1rem 1rem; box-shadow: 0 0 38px rgba(245, 197, 66, 0.45), 0 14px 40px rgba(0,0,0,0.65);
+        display: none; opacity: 0; pointer-events: none; transition: opacity .3s, transform .3s;
+      }
+      #grandCelebrate.show { display: block; opacity: 1; transform: translate(-50%,-50%) scale(1); pointer-events: auto; }
+      #grandCelebrate .big { font-size: 1.45rem; font-weight: 700; color: #f5c542; line-height: 1.45; margin: 0.25rem 0; }
+      #grandCelebrate .sub { font-size: 0.98rem; color: #e8eefc; font-weight: 700; line-height: 1.6; margin: 0.25rem 0; }
+      #grandCelebrate .report { font-size: 1.3rem; font-weight: 700; color: #ffffff; line-height: 1.5; margin: 0.6rem 0 0.2rem; }
+      #grandCelebrate button {
+        margin-top: 0.7rem; border-radius: 999px; border: 1px solid #f5c542; background: #f5c542; color: #231a02;
+        font-size: 1rem; font-weight: 700; padding: 0 1.4rem; cursor: pointer; min-height: 2.75rem;
+      }
+      #grandCelebrate a.mansionLink {
+        display: inline-flex; align-items: center; justify-content: center;
+        margin-top: 0.7rem; border-radius: 999px; border: 1px solid #f5c542; background: #f5c542; color: #231a02;
+        font-size: 1rem; font-weight: 700; padding: 0 1.4rem; cursor: pointer; min-height: 2.75rem;
+        text-decoration: none;
+      }
+      @media (prefers-reduced-motion: reduce) { #grandCelebrate { transition: none; } }
+      /* ---------- dialog shown when sensors are unavailable ---------- */
+      #arFallback {
+        position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%);
+        z-index: 38; width: min(26rem, 92vw);
+        background: rgba(9, 15, 30, 0.98); border: 1px solid #f5c542; border-radius: 1rem;
+        padding: 1.1rem 1.1rem 1rem; box-shadow: 0 14px 44px rgba(0,0,0,0.65);
+        display: none;
+      }
+      #arFallback.show { display: block; }
+      #arFallback h3 { margin: 0 0 0.5rem; font-size: 1.2rem; color: #ffe9a8; line-height: 1.4; }
+      #arFallback p { margin: 0.4rem 0; font-size: 0.95rem; line-height: 1.65; color: #dbe6fb; }
+      #arFallback .reason {
+        background: #101c36; border: 1px solid #3d5a8a; border-radius: 0.6rem;
+        padding: 0.5rem 0.7rem; font-size: 0.9rem; color: #b9c8e8; line-height: 1.6;
+      }
+      #arFallback button {
+        display: block; width: 100%; margin-top: 0.6rem; border-radius: 0.7rem; cursor: pointer;
+        font-size: 1rem; font-weight: 700; padding: 0.7rem 1rem; min-height: 3rem;
+        border: 1px solid #6db3f2; background: #2b6cb0; color: #fff;
+      }
+      #arFallback button.sub { background: #14264a; border-color: #3d5a8a; color: #e8eefc; }
+      /* ---------- look-around pad (for devices without sensors) ---------- */
+      #pad {
+        position: fixed; right: 0.55rem; bottom: calc(4.6rem + env(safe-area-inset-bottom)); z-index: 11;
+        display: none; flex-direction: column; align-items: center; gap: 0.3rem;
+        background: rgba(7, 12, 24, 0.72); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+        border: 1px solid rgba(70, 99, 156, 0.5); border-radius: 1rem; padding: 0.45rem;
+      }
+      #pad.show { display: flex; }
+      body.ui-hidden #pad { display: none !important; }
+      #pad .padGrid { display: grid; grid-template-columns: repeat(3, 3rem); grid-template-rows: repeat(3, 3rem); gap: 0.25rem; }
+      #pad button {
+        border-radius: 0.7rem; border: 1px solid #3d5a8a; background: rgba(20, 38, 74, 0.92);
+        color: #e8eefc; font-size: 1.15rem; font-weight: 700; cursor: pointer; min-height: 0;
+        display: flex; align-items: center; justify-content: center; padding: 0;
+        touch-action: none; -webkit-user-select: none; user-select: none;
+      }
+      #pad button:active, #pad button.holding { background: #2b6cb0; border-color: #6db3f2; }
+      #pad #padCenter { font-size: 0.8rem; color: #ffe9a8; }
+      #pad .padDirs { display: flex; gap: 0.25rem; }
+      #pad .padDirs button { min-width: 2.9rem; height: 2.4rem; min-height: 2.4rem; font-size: 0.95rem; border-radius: 999px; touch-action: manipulation; }
+      #pad .padLabel { font-size: 0.68rem; color: #8fa3c8; font-weight: 700; }
+      #padClose {
+        position: absolute; top: -0.55rem; left: -0.55rem; width: 1.9rem !important; height: 1.9rem;
+        border-radius: 50% !important; font-size: 0.95rem !important; z-index: 2;
+      }
+      #sensorStatus { font-size: 0.92rem; color: #dceaff; line-height: 1.5; }
+    </style>
+  <meta property="og:type" content="website">
+<meta property="og:title" content="AR Star Chart">
+<meta property="og:description" content="An AR star chart for exploring stars and constellations in the real sky. A free astronomy learning tool for junior high science that also works on tablets.">
+<meta property="og:url" content="https://shiromaru-lab.pages.dev/materials/ar-star-chart">
+<meta property="og:image" content="https://shiromaru-lab.pages.dev/images/shiromaru.webp">
+<meta property="og:site_name" content="Virtual Science Lab">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="AR Star Chart">
+<meta name="twitter:description" content="An AR star chart for exploring stars and constellations in the real sky. A free astronomy learning tool for junior high science that also works on tablets.">
+<meta name="twitter:image" content="https://shiromaru-lab.pages.dev/images/shiromaru.webp">
+</head>
+  <body>
+    <canvas id="sky"></canvas>
+
+    <div id="topBar">
+      <div id="hud" aria-live="off">
+        <div id="hudTime">--</div>
+        <div id="hudDir">--</div>
+        <div id="hudLoc">--</div>
+      </div>
+      <button id="btnAR" type="button" aria-label="Toggle AR mode">📡 AR: OFF</button>
+    </div>
+
+    <div id="guideBar"><span id="guideText">Guiding</span><button id="btnGuideStop" type="button">Stop</button></div>
+
+    <div id="markBar"><span>📌 Marking</span><span id="markBarCount">0</span><button id="btnMarkCenter" type="button">📌 Mark</button><button id="btnMarkBarList" type="button">📋 List</button><button id="btnMarkModeOff" type="button">Done</button></div>
+
+    <div id="card" role="dialog" aria-label="Object information">
+      <button id="cardClose" type="button" aria-label="Close">×</button>
+      <h3 id="cardName">—</h3>
+      <dl>
+        <dt id="cardRow1Key">Constellation</dt><dd id="cardRow1">—</dd>
+        <dt id="cardRow2Key">Brightness</dt><dd id="cardRow2">—</dd>
+        <dt>Position</dt><dd id="cardRow3">—</dd>
+      </dl>
+    </div>
+
+    <div id="toast"></div>
+
+    <div id="celebrate" role="status" aria-live="polite"><div style="font-size:2rem" aria-hidden="true">✨</div><p class="big" id="celebrateTitle">The Summer Triangle has appeared!</p><p class="sub" id="celebrateSub">White lines and the name are shown in the sky.<br />Follow the yellow arrows to find them.</p></div>
+
+    <div id="grandCelebrate" role="status" aria-live="polite"><div style="font-size:2.2rem" aria-hidden="true">🏆</div><p class="big">Title earned: "Star Explorer Master"!</p><p class="sub">You found all the star patterns!</p><p class="report">Tell your teacher</p><a class="mansionLink" href="https://shiromaru-lab.pages.dev/materials/saigono-yakata-calendar-en.html">🏰 To the Final Mansion</a><button id="btnGrandClose" type="button">Close</button></div>
+
+    <div id="arFallback" role="alertdialog" aria-label="Guidance when sensors are unavailable">
+      <h3>📡 Sensors (AR) could not be used</h3>
+      <p class="reason" id="arFailReason">No sensor data could be received.</p>
+      <p>On school tablets, sensors are often disabled by device settings or management policies. In that case, use Tablet Mode: you can explore the same sky with drag and the look-around pad (Find, Mark, List, and the title all work the same).</p>
+      <button id="btnARUseManual" type="button">Use Tablet Mode (with look-around pad)</button>
+      <button id="btnARRetry" type="button" class="sub">Try the sensors again</button>
+      <button id="btnARFallbackClose" type="button" class="sub">Close (manual mode)</button>
+    </div>
+
+    <div id="pad" aria-label="Look-around pad">
+      <button id="padClose" type="button" aria-label="Hide the look-around pad">×</button>
+      <div class="padGrid">
+        <span></span><button id="padUp" type="button" aria-label="Look up">▲</button><span></span>
+        <button id="padLeft" type="button" aria-label="Look left">◀</button><button id="padCenter" type="button" aria-label="Return to the southern sky at 32 degrees altitude">S</button><button id="padRight" type="button" aria-label="Look right">▶</button>
+        <span></span><button id="padDown" type="button" aria-label="Look down">▼</button><span></span>
+      </div>
+      <div class="padDirs">
+        <button type="button" data-az="0">N</button><button type="button" data-az="90">E</button><button type="button" data-az="180">S</button><button type="button" data-az="270">W</button>
+      </div>
+      <div class="padLabel">Look-around pad (press and hold to rotate)</div>
+    </div>
+
+    <nav id="toolbar" aria-label="Controls">
+      <button class="toolbtn" id="btnOpenSearch" type="button" aria-expanded="false"><span class="ic" aria-hidden="true">🔍</span>Search</button>
+      <button class="toolbtn" id="btnOpenMark" type="button" aria-pressed="false"><span class="ic" aria-hidden="true">📌</span>Mark</button>
+      <button class="toolbtn" id="btnOpenList" type="button" aria-expanded="false"><span class="ic" aria-hidden="true">📋</span>List</button>
+      <button class="toolbtn" id="btnOpenTime" type="button" aria-expanded="false"><span class="ic" aria-hidden="true">🕐</span>Time</button>
+      <button class="toolbtn" id="btnOpenDisplay" type="button" aria-expanded="false"><span class="ic" aria-hidden="true">👁</span>Display</button>
+      <button class="toolbtn" id="btnSettings" type="button"><span class="ic" aria-hidden="true">⚙</span>Settings</button>
+      <button class="toolbtn" id="btnHideUI" type="button"><span class="ic" aria-hidden="true">⛶</span>Hide</button>
+    </nav>
+
+    <button id="btnShowUI" type="button" aria-label="Show controls" title="Show controls">☰</button>
+
+    <div class="sheet" id="sheetSearch" hidden role="dialog" aria-label="Find">
+      <div class="sheetHead"><span>🔍 Find a Star or Constellation</span><button class="sheetClose" type="button" data-close="sheetSearch" aria-label="Close">×</button></div>
+      <div class="row">
+        <select id="searchSel" aria-label="Choose an object to find"></select>
+      </div>
+      <div class="row btnrow">
+        <button id="btnSearchToList" type="button">📋 See your progress in the List</button>
+      </div>
+      <p class="note">When you choose an object, an arrow and the bar at the top will guide you to it. To mark a star you found, do not use the guide — press "📌 Mark" below instead. Guidance is hidden while marking. Explore the sky freely: tap a star you found, or line it up with the + in the center and press "📌 Mark" at the top, and a yellow arrow will stay on that star. The Summer Triangle (Vega, Deneb, Altair), the Winter Triangle (Betelgeuse, Sirius, Procyon), Cassiopeia, Orion, and the Big Dipper are joined by white lines and their names appear the moment all of their stars are marked. You can check your progress anytime in "📋 List" below.</p>
+    </div>
+
+    <div class="sheet" id="sheetList" hidden role="dialog" aria-label="Star Explorer List">
+      <div class="sheetHead"><span>📋 Star Explorer List</span><button class="sheetClose" type="button" data-close="sheetList" aria-label="Close">×</button></div>
+      <div id="listSummary" aria-live="polite"></div>
+      <div id="listTitleBanner" hidden></div>
+      <div id="listContainer"></div>
+      <div id="listOther"></div>
+      <div class="row btnrow">
+        <button id="btnListStartMark" type="button">📌 Start marking (explore freely)</button>
+      </div>
+      <p class="note">Stars with a ✓ are already marked. When a "star pattern" is complete, it is joined by white lines in the sky and its name is shown. Press the "Guide" button to be guided to that star with an arrow (if you were marking, marking ends and guidance starts). Complete all 5 patterns to earn the "Star Explorer Master" title. You can also check your earned title on the start screen.</p>
+    </div>
+
+    <div class="sheet" id="sheetTime" hidden role="dialog" aria-label="Time">
+      <div class="sheetHead"><span>🕐 Change the Time</span><button class="sheetClose" type="button" data-close="sheetTime" aria-label="Close">×</button></div>
+      <div class="row btnrow">
+        <button id="btnNow" type="button">Current time</button>
+        <button id="btn21" type="button">Tonight 9 PM</button>
+        <button id="btnPlay" type="button">▶ Fast-forward</button>
+      </div>
+      <div class="row">
+        <span class="lab">Time</span>
+        <input type="range" id="timeSlider" min="-1440" max="1440" step="5" value="0" aria-label="Move the time forward or back" />
+        <span id="timeLabel">--</span>
+      </div>
+      <p class="note">Use the slider to move up to 24 hours before or after now. Handy for previewing tonight's sky during a daytime class.</p>
+    </div>
+
+    <div class="sheet" id="sheetDisplay" hidden role="dialog" aria-label="Display options">
+      <div class="sheetHead"><span>👁 Display Options</span><button class="sheetClose" type="button" data-close="sheetDisplay" aria-label="Close">×</button></div>
+      <div class="row chips" role="group" aria-label="Display options">
+        <button class="chip on" type="button" data-t="lines">Constellation lines</button>
+        <button class="chip on" type="button" data-t="conNames">Constellation names</button>
+        <button class="chip on" type="button" data-t="starNames">Star names</button>
+        <button class="chip on" type="button" data-t="planets">Planets, Moon &amp; Sun</button>
+        <button class="chip on" type="button" data-t="ecliptic">Ecliptic</button>
+        <button class="chip on" type="button" data-t="milkyway">Milky Way</button>
+        <button class="chip on" type="button" data-t="messier">Messier objects</button>
+        <button class="chip on" type="button" data-t="belowHorizon">Show below the horizon</button>
+      </div>
+      <div class="row">
+        <span class="lab">Marks</span>
+        <span id="markCount" style="font-size:0.95rem;font-weight:700;">0 marks</span>
+        <button class="setbtn" id="btnDisplayToList" type="button">📋 View List</button>
+        <button class="setbtn" id="btnClearMarks" type="button">Clear all marks</button>
+      </div>
+      <div class="row">
+        <span class="lab">Stars</span>
+        <input type="range" id="magSlider" min="3" max="6" step="0.5" value="5" aria-label="Faintest stars to show (magnitude limit)" />
+        <span class="val" id="magVal">Mag 5.0</span>
+      </div>
+      <p class="note">Use the "Stars" slider to change how faint the displayed stars can be (the magnitude limit). Raising the number shows about 5,000 stars down to magnitude 6, but it may run slowly on some devices. Messier objects are the ◇ marks for 110 deep-sky objects (nebulae, star clusters, and galaxies).</p>
+      <p class="note">When "Show below the horizon" is ON, stars, constellations, the Sun, the Moon, planets, and Messier objects below the horizon — normally invisible — are also shown (the area below the horizon is shaded in a slightly dark ground color). Look down to explore the sky below the horizon. When OFF, everything below the horizon is hidden, as before.</p>
+    </div>
+
+    <div id="settings" hidden role="dialog" aria-label="Advanced Settings">
+      <div class="setHead"><span>Advanced Settings</span><button id="btnSettingsClose" type="button" aria-label="Close">×</button></div>
+      <div class="row">
+        <span class="lab">Correction</span>
+        <input type="range" id="corrSlider" min="-30" max="30" step="1" value="0" aria-label="Manual compass correction" />
+        <span class="val" id="corrVal">0°</span>
+      </div>
+      <div class="row">
+        <span class="lab">View</span>
+        <input type="range" id="fovSlider" min="35" max="100" step="1" value="60" aria-label="Field of view angle" />
+        <span class="val" id="fovVal">60°</span>
+      </div>
+      <div class="row">
+        <span class="lab">Sensor</span>
+        <span id="sensorStatus">Not checked yet</span>
+      </div>
+      <div class="row btnrow">
+        <button id="btnPadShow" type="button">🧭 Show / hide look-around pad</button>
+      </div>
+      <div class="row">
+        <span class="lab">Location</span>
+        <span id="locLabel">—</span>
+        <button id="btnGPS" type="button" class="actbtn">Get from GPS</button>
+      </div>
+      <div class="row">
+        <span class="lab">Latitude</span>
+        <input id="latIn" type="number" step="0.01" min="-90" max="90" aria-label="Latitude" />
+        <span class="lab">Longitude</span>
+        <input id="lonIn" type="number" step="0.01" min="-180" max="180" aria-label="Longitude" />
+        <button id="btnLocApply" type="button" class="actbtn">Apply</button>
+      </div>
+      <p class="note">If location services are unavailable, the sky for Sodegaura City, Chiba, Japan (35.43°N, 139.95°E) is shown. A compass can be off by a few to more than ten degrees. If the stars look shifted, adjust with the "Correction" slider.</p>
+      <p class="note">About AR (sensors): On school tablets, motion sensors may be disabled by the device's management settings, or the device may have no sensors at all (for example, laptop-style Chromebooks and Windows tablets). In that case, the reason is shown in the "Sensor" field above, and the app switches automatically to Tablet Mode (drag + look-around pad). Star calculations, Find, Mark, List, and the title all work in Tablet Mode too.</p>
+      <p class="note">How to use: In manual mode, drag the sky to look around. Tap a star to see its name. Objects chosen in Find are guided with an arrow. The ecliptic is the path the Sun travels across the sky over a year. The Moon and planets move near it too.</p>
+      <p class="note">Star data: created from public astronomical catalogs such as the Yale Bright Star Catalog</p>
+    </div>
+
+    <div id="start">
+      <div class="startCard">
+        <h2>Hold it up to the sky and find the stars in that direction</h2>
+        <p>Point your phone at the sky and you will see the real starry sky (as it looks at night) in that direction. Even in a daytime classroom, you can preview tonight's sky ahead of time.</p>
+        <div id="startTitleCard" class="earnedTitleCard">
+          <div class="earnedTitleLabel">🏆 Title</div>
+          <div class="earnedTitleName" id="startTitleName">Star Explorer Master</div>
+          <div class="earnedTitleDate" id="startTitleDate">Not earned yet. Complete all the star patterns in "📋 List" to earn it.</div>
+        </div>
+        <button id="btnStartAR" type="button">Start with sensors (AR mode)</button>
+        <button id="btnStartManual" type="button" class="sub">Start in Tablet Mode (no sensors, with look-around pad)</button>
+        <p class="note">* On iPhone, a sensor permission dialog will appear. Tap "Allow". On school tablets, sensors may be unavailable due to management settings. In that case, the reason is shown and the app switches automatically to Tablet Mode (look around with drag + the look-around pad). Your location is used only to calculate star positions. If you do not allow it, the sky for Sodegaura City, Chiba, Japan (35.43°N, 139.95°E) is shown.</p>
+      </div>
+    </div>
+
+<script>
+"use strict";
+/* ============================================================
+   AR Star Chart - star catalog (J2000.0)
+   [constellation ID, key, English name, RA (h), Dec (deg), magnitude, color]
+   color: w=white b=blue-white y=yellow o=orange r=red
+   ============================================================ */
+var CONS = {
+  UMa:"Ursa Major", UMi:"Ursa Minor", Cas:"Cassiopeia", Ori:"Orion", Tau:"Taurus",
+  Gem:"Gemini", Aur:"Auriga", Leo:"Leo", Vir:"Virgo", Sco:"Scorpius",
+  Sgr:"Sagittarius", Cap:"Capricornus", Aqr:"Aquarius", Psc:"Pisces", Peg:"Pegasus",
+  And:"Andromeda", Cyg:"Cygnus", Lyr:"Lyra", Aql:"Aquila", Boo:"Boötes",
+  CMa:"Canis Major", CMi:"Canis Minor", Car:"Carina", PsA:"Piscis Austrinus", Hya:"Hydra",
+  Ari:"Aries", Cet:"Cetus", Per:"Perseus", Oph:"Ophiuchus", Ser:"Serpens",
+  CrB:"Corona Borealis", Her:"Hercules", Dra:"Draco", Cep:"Cepheus", Lib:"Libra",
+  Cnc:"Cancer", Eri:"Eridanus", Gru:"Grus", Phe:"Phoenix", CVn:"Canes Venatici"
+};
+var STAR_DEFS = [
+  /* Ursa Major (Big Dipper) */
+  ["UMa","dubhe","Dubhe",11.062,61.751,1.8,"o"],["UMa","merak","Merak",11.031,56.382,2.4,"w"],
+  ["UMa","phecda","Phecda",11.897,53.695,2.4,"w"],["UMa","megrez","Megrez",12.257,57.033,3.3,"w"],
+  ["UMa","alioth","Alioth",12.901,55.960,1.8,"w"],["UMa","mizar","Mizar",13.399,54.925,2.3,"w"],
+  ["UMa","alkaid","Alkaid",13.792,49.313,1.9,"b"],
+  /* Ursa Minor */
+  ["UMi","polaris","Polaris",2.530,89.264,2.0,"y"],["UMi","yildun","Yildun",17.536,86.586,4.4,"w"],
+  ["UMi","epsumi","",16.766,82.037,4.2,"w"],["UMi","zetumi","",15.734,77.794,4.3,"w"],
+  ["UMi","kochab","Kochab",14.845,74.156,2.1,"o"],["UMi","pherkad","Pherkad",15.345,71.834,3.0,"w"],
+  /* Cassiopeia */
+  ["Cas","caph","Caph",0.153,59.149,2.3,"w"],["Cas","schedar","Schedar",0.675,56.537,2.2,"o"],
+  ["Cas","gammacas","",0.945,60.717,2.5,"b"],["Cas","ruchbah","Ruchbah",1.430,60.235,2.7,"w"],
+  ["Cas","segin","Segin",1.907,63.670,3.4,"b"],
+  /* Orion */
+  ["Ori","betelgeuse","Betelgeuse",5.919,7.407,0.5,"r"],["Ori","bellatrix","Bellatrix",5.419,6.350,1.6,"b"],
+  ["Ori","alnitak","Alnitak",5.679,-1.943,1.9,"b"],["Ori","alnilam","Alnilam",5.603,-1.202,1.7,"b"],
+  ["Ori","mintaka","Mintaka",5.533,-0.299,2.2,"b"],["Ori","saiph","Saiph",5.796,-9.670,2.1,"b"],
+  ["Ori","rigel","Rigel",5.242,-8.202,0.1,"b"],["Ori","meissa","Meissa",5.585,9.934,3.3,"b"],
+  /* Taurus */
+  ["Tau","aldebaran","Aldebaran",4.599,16.509,0.9,"o"],["Tau","elnath","Elnath",5.438,28.608,1.7,"b"],
+  ["Tau","alcyone","Alcyone",3.790,24.105,2.9,"b"],["Tau","gamtau","",4.329,15.628,3.7,"y"],
+  ["Tau","deltau","",4.383,17.542,3.8,"y"],["Tau","epstau","",4.477,19.180,3.5,"o"],
+  ["Tau","thetau","",4.482,15.871,3.4,"w"],["Tau","zettau","",5.627,21.142,3.0,"b"],
+  /* Gemini */
+  ["Gem","castor","Castor",7.577,31.888,1.9,"w"],["Gem","pollux","Pollux",7.755,28.026,1.1,"o"],
+  ["Gem","alhena","Alhena",6.629,16.399,1.9,"w"],["Gem","wasat","Wasat",7.333,21.982,3.5,"o"],
+  ["Gem","mebsuta","Mebsuta",6.732,25.131,3.0,"y"],["Gem","tejat","Tejat",6.382,22.514,2.9,"r"],
+  ["Gem","propus","Propus",6.247,22.506,3.3,"r"],["Gem","alzirr","",6.756,12.897,3.4,"o"],
+  /* Auriga */
+  ["Aur","capella","Capella",5.278,45.998,0.1,"y"],["Aur","menkalinan","Menkalinan",5.992,44.947,1.9,"w"],
+  ["Aur","theaur","",5.990,37.213,2.6,"w"],["Aur","iotaur","Hassaleh",4.950,33.166,2.7,"o"],
+  ["Aur","epsaur","Almaaz",5.034,43.823,3.0,"w"],
+  /* Leo */
+  ["Leo","regulus","Regulus",10.139,11.967,1.4,"b"],["Leo","algieba","Algieba",10.333,19.842,2.1,"o"],
+  ["Leo","denebola","Denebola",11.817,14.572,2.1,"w"],["Leo","zosma","Zosma",11.235,20.524,2.6,"w"],
+  ["Leo","epsleo","Ras Elased",9.763,23.774,3.0,"y"],["Leo","zetleo","Adhafera",10.278,23.417,3.3,"w"],
+  ["Leo","etaleo","",10.122,16.762,3.5,"w"],["Leo","theleo","Chertan",11.237,15.430,3.3,"w"],
+  /* Virgo */
+  ["Vir","spica","Spica",13.420,-11.161,1.0,"b"],["Vir","porrima","Porrima",12.694,-1.449,2.7,"w"],
+  ["Vir","vindemiatrix","Vindemiatrix",13.036,10.959,2.9,"y"],["Vir","zavijava","Zavijava",11.846,1.764,3.6,"w"],
+  ["Vir","delvir","",12.926,3.397,3.4,"r"],["Vir","zetvir","",13.578,-0.595,3.4,"w"],
+  /* Scorpius */
+  ["Sco","acrab","Acrab",16.090,-19.805,2.6,"b"],["Sco","dschubba","Dschubba",16.006,-22.621,2.3,"b"],
+  ["Sco","pisco","",15.980,-26.114,2.9,"b"],["Sco","antares","Antares",16.490,-26.432,1.1,"r"],
+  ["Sco","wei","Wei",16.836,-34.293,2.3,"o"],["Sco","musco","",16.855,-38.050,3.0,"b"],
+  ["Sco","zetsco","",16.900,-42.360,3.6,"o"],["Sco","etasco","",17.202,-43.239,3.3,"w"],
+  ["Sco","sargas","Sargas",17.621,-42.998,1.9,"y"],["Sco","iotsco","",17.793,-40.127,3.0,"b"],
+  ["Sco","girtab","Girtab",17.708,-39.029,2.4,"b"],["Sco","shaula","Shaula",17.560,-37.104,1.6,"b"],
+  ["Sco","lesath","Lesath",17.512,-37.496,2.7,"b"],
+  /* Sagittarius (Teapot) */
+  ["Sgr","alnasl","Alnasl",18.096,-30.424,3.0,"o"],["Sgr","kausmedia","Kaus Media",18.349,-29.828,2.7,"o"],
+  ["Sgr","kausaustralis","Kaus Australis",18.402,-34.385,1.9,"b"],["Sgr","kausborealis","Kaus Borealis",18.470,-25.422,2.8,"o"],
+  ["Sgr","phisgr","",18.764,-26.990,3.2,"b"],["Sgr","nunki","Nunki",18.921,-26.297,2.0,"b"],
+  ["Sgr","ascella","Ascella",19.040,-29.880,2.6,"w"],["Sgr","tausgr","",19.115,-27.668,3.3,"o"],
+  /* Capricornus */
+  ["Cap","algedi","Algedi",20.301,-12.539,3.6,"y"],["Cap","dabih","Dabih",20.351,-14.781,3.1,"o"],
+  ["Cap","psicap","",20.772,-25.271,4.1,"w"],["Cap","omgcap","",20.860,-26.922,4.1,"r"],
+  ["Cap","nashira","Nashira",21.670,-16.662,3.7,"w"],["Cap","denebalgedi","Deneb Algedi",21.785,-16.127,2.9,"w"],
+  /* Aquarius */
+  ["Aqr","sadalsuud","Sadalsuud",21.526,-5.571,2.9,"y"],["Aqr","sadalmelik","Sadalmelik",22.096,-0.319,2.9,"y"],
+  ["Aqr","sadachbia","Sadachbia",22.361,-1.390,3.8,"w"],["Aqr","zetaqr","",22.486,-0.019,3.7,"w"],
+  ["Aqr","lamaqr","",22.873,-7.858,3.7,"r"],["Aqr","skat","Skat",22.910,-15.826,3.3,"w"],
+  /* Pisces */
+  ["Psc","gampsc","",23.289,3.283,3.7,"y"],["Psc","iotpsc","",23.666,5.621,4.1,"w"],
+  ["Psc","omgpsc","",23.996,6.864,4.0,"w"],["Psc","alrescha","Alrescha",2.033,2.761,3.8,"w"],
+  ["Psc","etapsc","Alpherg",1.525,15.345,3.6,"y"],
+  /* Pegasus */
+  ["Peg","markab","Markab",23.079,15.205,2.5,"b"],["Peg","scheat","Scheat",23.062,28.083,2.4,"r"],
+  ["Peg","algenib","Algenib",0.221,15.183,2.8,"b"],["Peg","enif","Enif",21.736,9.875,2.4,"o"],
+  ["Peg","baham","Baham",22.177,6.197,3.5,"w"],["Peg","homam","Homam",22.686,10.822,3.4,"b"],
+  ["Peg","matar","Matar",22.716,30.221,2.9,"y"],
+  /* Andromeda */
+  ["And","alpheratz","Alpheratz",0.139,29.091,2.1,"b"],["And","deland","",0.657,30.861,3.3,"o"],
+  ["And","mirach","Mirach",1.162,35.621,2.1,"r"],["And","almach","Almach",2.065,42.330,2.3,"o"],
+  /* Cygnus */
+  ["Cyg","deneb","Deneb",20.690,45.280,1.3,"w"],["Cyg","sadr","Sadr",20.370,40.257,2.2,"y"],
+  ["Cyg","albireo","Albireo",19.512,27.960,3.1,"o"],["Cyg","delcyg","",19.748,45.131,2.9,"b"],
+  ["Cyg","epscyg","Gienah",20.770,33.971,2.5,"o"],
+  /* Lyra */
+  ["Lyr","vega","Vega",18.616,38.784,0.0,"b"],["Lyr","epslyr","",18.737,39.670,3.9,"w"],
+  ["Lyr","sheliak","Sheliak",18.835,33.363,3.5,"r"],["Lyr","sulafat","Sulafat",18.982,32.689,3.3,"b"],
+  /* Aquila */
+  ["Aql","altair","Altair",19.846,8.868,0.8,"w"],["Aql","tarazed","Tarazed",19.771,10.613,2.7,"o"],
+  ["Aql","alshain","Alshain",19.922,6.407,3.7,"y"],["Aql","zetaql","",19.090,13.864,3.0,"w"],
+  ["Aql","theaql","",20.190,-0.821,3.2,"o"],
+  /* Bootes */
+  ["Boo","arcturus","Arcturus",14.261,19.182,-0.1,"o"],["Boo","muphrid","Muphrid",13.911,18.397,2.7,"y"],
+  ["Boo","izar","Izar",14.749,27.074,2.4,"o"],["Boo","nekkar","Nekkar",15.032,40.390,3.5,"y"],
+  ["Boo","seginus","Seginus",14.534,38.308,3.0,"w"],
+  /* Canis Major / Canis Minor */
+  ["CMa","sirius","Sirius",6.752,-16.716,-1.5,"b"],["CMa","mirzam","Mirzam",6.378,-17.956,2.0,"b"],
+  ["CMa","wezen","Wezen",7.139,-26.393,1.8,"y"],["CMa","adhara","Adhara",6.977,-28.972,1.5,"b"],
+  ["CMa","aludra","Aludra",7.401,-29.303,2.4,"b"],
+  ["CMi","procyon","Procyon",7.655,5.225,0.3,"y"],["CMi","gomeisa","Gomeisa",7.452,8.289,2.9,"b"],
+  /* Other bright stars */
+  ["Car","canopus","Canopus",6.399,-52.696,-0.7,"y"],
+  ["PsA","fomalhaut","Fomalhaut",22.961,-29.622,1.2,"w"],
+  ["Hya","alphard","Alphard",9.460,-8.658,2.0,"o"],
+  ["Ari","hamal","Hamal",2.119,23.462,2.0,"o"],["Ari","sheratan","Sheratan",1.911,20.808,2.6,"w"],
+  ["Cet","diphda","Diphda",0.726,-17.987,2.0,"o"],["Cet","menkar","Menkar",3.037,4.090,2.5,"r"],
+  ["Per","mirfak","Mirfak",3.405,49.861,1.8,"y"],["Per","algol","Algol",3.136,40.956,2.1,"b"],
+  ["Per","gamper","",3.079,53.506,2.9,"y"],["Per","atik","Atik",3.901,31.883,2.9,"b"],
+  ["Oph","rasalhague","Rasalhague",17.588,12.560,2.1,"w"],["Oph","sabik","Sabik",17.174,-15.724,2.4,"w"],
+  ["Oph","cebalrai","Cebalrai",17.724,4.567,2.8,"o"],
+  ["Ser","unukalhai","Unukalhai",15.736,6.426,2.6,"o"],
+  ["CrB","alphecca","Alphecca",15.578,26.715,2.2,"w"],
+  ["Her","kornephoros","Kornephoros",16.505,21.490,2.8,"y"],["Her","rasalgethi","Rasalgethi",17.244,14.390,3.5,"r"],
+  ["Dra","eltanin","Eltanin",17.943,51.489,2.2,"o"],["Dra","rastaban","Rastaban",17.507,52.301,2.8,"y"],
+  ["Dra","thuban","Thuban",14.073,64.376,3.7,"w"],
+  ["Cep","alderamin","Alderamin",21.309,62.586,2.4,"w"],["Cep","alfirk","Alfirk",21.477,70.560,3.2,"b"],
+  ["Cep","errai","Errai",23.662,77.632,3.2,"o"],
+  ["Lib","zubeneschamali","Zubeneschamali",15.283,-9.383,2.6,"b"],["Lib","zubenelgenubi","Zubenelgenubi",14.847,-16.042,2.8,"w"],
+  ["Cnc","altarf","Tarf",8.375,9.183,3.5,"o"],
+  ["Eri","cursa","Cursa",5.130,-5.086,2.8,"b"],["Eri","zaurak","Zaurak",3.977,-13.508,3.0,"r"],
+  ["Gru","alnair","Alnair",22.137,-46.961,1.7,"b"],
+  ["Phe","ankaa","Ankaa",0.438,-42.306,2.4,"o"],
+  ["CVn","corcaroli","Cor Caroli",12.933,38.318,2.9,"w"]
+];
+var LINES = {
+  UMa:[["dubhe","merak"],["merak","phecda"],["phecda","megrez"],["megrez","dubhe"],["megrez","alioth"],["alioth","mizar"],["mizar","alkaid"]],
+  UMi:[["polaris","yildun"],["yildun","epsumi"],["epsumi","zetumi"],["zetumi","kochab"],["kochab","pherkad"],["pherkad","zetumi"]],
+  Cas:[["caph","schedar"],["schedar","gammacas"],["gammacas","ruchbah"],["ruchbah","segin"]],
+  Ori:[["bellatrix","betelgeuse"],["betelgeuse","alnitak"],["bellatrix","mintaka"],["mintaka","alnilam"],["alnilam","alnitak"],["alnitak","saiph"],["mintaka","rigel"],["rigel","saiph"],["bellatrix","meissa"],["meissa","betelgeuse"]],
+  Tau:[["epstau","deltau"],["deltau","gamtau"],["gamtau","thetau"],["thetau","aldebaran"],["epstau","zettau"],["zettau","elnath"]],
+  Gem:[["castor","mebsuta"],["mebsuta","tejat"],["tejat","propus"],["castor","wasat"],["wasat","alhena"],["mebsuta","wasat"],["pollux","wasat"],["alhena","alzirr"]],
+  Aur:[["capella","menkalinan"],["menkalinan","theaur"],["theaur","elnath"],["elnath","iotaur"],["iotaur","epsaur"],["epsaur","capella"]],
+  Leo:[["epsleo","zetleo"],["zetleo","algieba"],["algieba","etaleo"],["etaleo","regulus"],["algieba","zosma"],["zosma","theleo"],["theleo","denebola"],["zosma","denebola"]],
+  Vir:[["spica","porrima"],["porrima","zavijava"],["porrima","delvir"],["delvir","vindemiatrix"],["porrima","zetvir"],["zetvir","spica"]],
+  Sco:[["acrab","dschubba"],["dschubba","pisco"],["pisco","antares"],["antares","wei"],["wei","musco"],["musco","zetsco"],["zetsco","etasco"],["etasco","sargas"],["sargas","iotsco"],["iotsco","girtab"],["girtab","shaula"],["shaula","lesath"]],
+  Sgr:[["alnasl","kausmedia"],["kausmedia","kausaustralis"],["kausaustralis","ascella"],["ascella","tausgr"],["tausgr","nunki"],["nunki","phisgr"],["phisgr","kausmedia"],["phisgr","kausborealis"],["kausborealis","kausmedia"]],
+  Cap:[["algedi","dabih"],["dabih","psicap"],["psicap","omgcap"],["omgcap","nashira"],["nashira","denebalgedi"]],
+  Aqr:[["sadalsuud","sadalmelik"],["sadalmelik","sadachbia"],["sadachbia","zetaqr"],["lamaqr","skat"]],
+  Psc:[["gampsc","iotpsc"],["iotpsc","omgpsc"],["omgpsc","alrescha"],["alrescha","etapsc"]],
+  Peg:[["markab","scheat"],["scheat","alpheratz"],["alpheratz","algenib"],["algenib","markab"],["markab","baham"],["baham","enif"],["scheat","matar"]],
+  And:[["alpheratz","deland"],["deland","mirach"],["mirach","almach"]],
+  Cyg:[["deneb","sadr"],["sadr","albireo"],["delcyg","sadr"],["sadr","epscyg"]],
+  Lyr:[["vega","epslyr"],["vega","sheliak"],["sheliak","sulafat"],["sulafat","vega"]],
+  Aql:[["tarazed","altair"],["altair","alshain"],["altair","zetaql"],["altair","theaql"]],
+  Boo:[["arcturus","izar"],["izar","nekkar"],["nekkar","seginus"],["seginus","arcturus"],["arcturus","muphrid"]],
+  CMa:[["sirius","mirzam"],["sirius","wezen"],["wezen","adhara"],["wezen","aludra"]],
+  CMi:[["procyon","gomeisa"]],
+  Ari:[["hamal","sheratan"]],
+  Per:[["gamper","mirfak"],["mirfak","algol"],["mirfak","atik"]],
+  Oph:[["cebalrai","rasalhague"],["rasalhague","sabik"]],
+  Her:[["kornephoros","rasalgethi"]],
+  Dra:[["eltanin","rastaban"]],
+  Cep:[["alderamin","alfirk"],["alfirk","errai"]],
+  Lib:[["zubeneschamali","zubenelgenubi"]]
+};
+/* Planetary orbital elements (JPL approximations, J2000 + rate per century) */
+var PLANETS = [
+  {id:"mercury", name:"Mercury", color:"#cbb59e", mag:-0.4, a:[0.38709927,0.00000037], e:[0.20563593,0.00001906], I:[7.00497902,-0.00594749], L:[252.25032350,149472.67411175], lp:[77.45779628,0.16047689], om:[48.33076593,-0.12534081]},
+  {id:"venus", name:"Venus", color:"#fff3c4", mag:-4.4, a:[0.72333566,0.00000390], e:[0.00677672,-0.00004107], I:[3.39467605,-0.00078890], L:[181.97909950,58517.81538729], lp:[131.60246718,0.00268329], om:[76.67984255,-0.27769418]},
+  {id:"mars", name:"Mars", color:"#ff9a5c", mag:0.7, a:[1.52371034,0.00001847], e:[0.09339410,0.00007882], I:[1.84969142,-0.00813131], L:[-4.55343205,19140.30268499], lp:[-23.94362959,0.44441088], om:[49.55953891,-0.29257343]},
+  {id:"jupiter", name:"Jupiter", color:"#ffe6b8", mag:-2.2, a:[5.20288700,-0.00011607], e:[0.04838624,-0.00013253], I:[1.30439695,-0.00183714], L:[34.39644051,3034.74612775], lp:[14.72847983,0.21252668], om:[100.47390909,0.20469106]},
+  {id:"saturn", name:"Saturn", color:"#f2dfa7", mag:0.5, a:[9.53667594,-0.00125060], e:[0.05386179,-0.00050991], I:[2.48599187,0.00193609], L:[49.95424423,1222.49362201], lp:[92.59887831,-0.41897216], om:[113.66242448,-0.28867794]}
+];
+var EARTH_EL = {a:[1.00000261,0.00000562], e:[0.01671123,-0.00004392], I:[-0.00001531,-0.01294668], L:[100.46457166,35999.37244981], lp:[102.93768193,0.32327364], om:[0,0]};
+/* Pluto (simplified elements, for education) */
+PLANETS.push({id:"pluto", name:"Pluto", color:"#d8c9a8", mag:14.0, a:[39.482,0], e:[0.24883,0], I:[17.14001,0], L:[238.92904,145.180], lp:[224.06892,0], om:[110.30394,0]});
+/* Faint star catalog (Yale Bright Star Catalog based; about 4,900 stars to mag 6, packed encoding)
+   9 chars/star: RA (0.01 deg x 3 base-36 digits), Dec+90 (same), (mag+2)x10 (2 digits), color index (1 digit) */
+var FAINT_PACKED = "00r36f25400x3262360140zx1w5014bo224201a6pl1z001d6hb1s601i91826301m4ng1y001q7ll25201tc1m27502m5lu1u102ybr12720305o326503564t1y60391fk240039c4l25503kbob26003p6i51u403y7z824404dbgc28304e35o25304hbwc24105f57h27105l4cv25505r69i28406a8cl24406i4s922206j3ex1n406z7sz23006z0lm2140766jf264076ahz1y207g5z226407u5r11x30814ss22508548f20308g5k62160990dx26609ea4025209j4xq2760a26ce1z60a58i51w60a65hf1s60ad67f2600b84in2550bsbox2540bv9xg1u10bxan72700cq9s71t10cy9dk2710di69i1k50dy1xt1q30e69by2700eb7kr2250ec1km2310ef9hf2660eo9vh2020ex0yx2850ey4pi2040f45ea2460gvayi2400h8bpr2210hgb1d2500hn73e2640hw0zf1c30i73ko1n20ix4z12840je4eb1x60jh8bp1y60jmadb2010jr3v42260kv6n02560kx98n2020l2bkm2710l353x2010l53832520lt36g1w10lu9ja2750lx2341s00lx2331t10m0b0s2450m2b5g1v00mi7hc2510mn8id2250mq22x1z10mxbst1q10n1b6i2740ne4nw2450ny2wj2430oh6o12030op6wl2720os38o2330p3b4h1z00pbbll2620pjadl1z60pk84b2700pm9jo1r00pob3q1l00py5172430py9oc2240qs97f1r40r7ar32260rc8l12740rp3hk2850rq8lk2250s32cv2730sa6lx2750sk9zm2140sp3e01u40t02l22510t7c1r2640t8aub1w00ti1w52230tn2am2850u42ie1s10u7akm1y20up64j1w40up3za2750uvamy2500v2ao41t00v258v2020v83ng2720vgb7e2210vpcqb2410vs39x2630w357g2340wc8502260wo7v92340wv8tf1p50wx7gq2840x55ju2550x6cpx2200xc59o2400xgcjv2740xj7ia2750xm7co2540xr15w1z50xt7j31s60xxavl1x00y08921z30y4bem1j30y752y2740yc5wc2450yla441t00yn92z2420yt64g2030z730d2020z8bwh22310l53b23510t6uu1w610vbns1w311923d25611x8fb261124dej2411268rn234127bht1w51271kv22512p6dl27612x62p22613dbie1u413f9wy1n113gblo24013q8r21s414696j22514g9kb28414nc2b28114p4og1r014s62e24415pae725116l3xw24517d4id23117m9ec23117m3d422417pa4v28217q7jx1r417s6kk225186bnn27318hazu28518obp226319783j24219m8ln21119m8ln24119w66o24119w3c81h41ar26e2241b266t2521b33qr2021b78jm2411b8ac21y11bfb6k2031bh7dp2321bi2oj1n01bmbfu2611bn65q1j51brdlm1q51caal81r11ch8gm2431cua6w2531cu8wq2661d074t2861d2c922111deb771r21de9da2021df9us2601dmbwc2401dm8kf1v41ds99l1t51dsbym2401dt6rr2751e7d3b2411ej40u2821f77j22021f88ua1v41fh86t2801fo6c01z21fy6vb2521g83fj1y31gm1mo1q31gxcha2761h76r22241i17811z11j791q1v11jf6wl2731jmbfr1y31kc95u2051l7agh1x51lx8iv2861m04k12661m49ur2421md6ba1k51ml6et2721mt3qr2241n31z72761nh5tg1x51noc791v41nw8f92221nyaaq2831o78fg2351ob5xq2321ovag51w21pd3lo1i61q859x1z11qlakl2141qn7f21w51qs4x72751rdcd62631rd35p1n41rp4lw2651sj43l2341swbg12551t36eh2631t8bij1v41th9tg2701tq5qg2411tu8da2761um8af2821uo5r82251us4mx2521v8a511p31vf7vq2321vp0ej2541vv2j00o01w00jj2731w2ap31k51w5bf22451wd44j2741wfckw2141wo5aw2421x0adb1y41x887l2851xb2lw2641xva2q1y01xxaaa2421yg7d91s51yl99h2841yo62k2621ypa8d1y31yp2952551yv43p2511yv9nx2401yy4g72041z3c702411z62sq2331z68ib2041zc6nr1y51zhce62011zrbm7261200aut1o020a5pq1j32177ng1r421d50f21221m6i322621o30u23621p2tc1y122ubvd24423589427123b78927423g9vf27423h9gt26324464b1v224i8nw2632507so27225132j272252ay928225f65a1l525sb7723025wav325026e5mz26226j9861i326oa3522526u8fl1n126v76v1u426x3de1s627f3ny1z027t1q31v428g8ri26528i9tk27628j2yn1l428kc8t1y028o9th25529157f1x529d3ad1w429i8bi1z429r93826629w8rk1w22acaqo2542ah26z1d22b28ki2742b3bxi2112b33p92452b65c62262bc5bg1o62bg76m2732bn6ac2252c74mo2142cj3ht2062cpcez1t22cyb5d1y02d57zg2862dcbya2812de9ig2312de5rh2742dfbwv2422dk6yd2212dqcj61o12dv8y22432dw6mm2462dz6x22842eg4om1v02ewcwo2122f6ctg2042fw8ox1y12h89v61w12hdbga2532hp3l42652hw8y21y22hz9n71e12iq8g62562j87lt2432j86632822je6sx2742jx9a61x42k48t52852k86rd2432k88kx2032kb4ko2112kd7ml1s42kd5bo2742ke84g2562kjacv1w62ksavv2142l81pk2462lf3rn2742m31pt2552m98vk2432ma8xm2622me9io2012mt2yx1k02n56g62342n69l21w32nd9k11o12nubeu2652nv72w2432nwbds2842nx8ha2412oi95k2112oqalm2112p62mm2662pwatb2402qg1na1p12ql6z42162qn6422222qo5ky2752qr6vk2222qvb952022r053u2032r7a502622r819f2852r93032722saasx2042sk7rh2302sm2ah2222t5ato1v62td5zv1x12te5re2712tt5ec2752u339i1q02uf9ec2452ut4c31z12uw7li1r02uw98f2122vc9952732vjc581t22wj8w42722wp6yq2822x874b2152xc0u92142xm5ro1v32xn9qf2062xo6v52242y69ly2652y783r2832yc49r2752yu4rl1y12zg6c62553039tn2553069md2263097dj1x430c6c923630e7h526430g4mk25430r7jh26430s7wl2433109xl27331049y26331b2w221231gc0n26631i6ok24431rcka20431y4m526332a8n022232r6yx1p032t6111w232u1od1p032z3mv1v133967r26333l2qh20233l3va1p433l91621133z6w22533475tl28234l3ze28434oa1n1x334r8hl25134w30w223357b2p265358b7326035f7701j135i92z1u035yad222435z5vi1q0361aqr1p336a84j26136hc6e28136k7q31r236k7wl20236o5if1t336w21225436z1q61w138jd8926538m9791t53918cs2653978vz27139e23j20139f4fz1s439k8ai2103a04se2213a291q1k03a846g2743ae15h1w53ah9wg1q23aj46w2353ajb9a1m63as5bo1w43b383w2303b49ne1u63b8ak42743bfc9d2733cj3z82723ck57u2743cn9wi2123d0b0k1n43e38cx2663e7bow2423ee7la2833ej69a1n53ej8c22433eo6np2013f49ep1z13f753q2223fo8jf2623fo54f2653ft3u21d13g46qa2013g5a061v13g62011y13gd9nq1x53gg8la1u13gq4zt2523gsa3z2753gs6r62403gt7mr1v03gwal62343hi7s72763hmazf2013ht6cq2643i54rz2743ic8zi2713ic66c2653ik1ea2303in7a32403io54e1p23iw6cn2143j13bi2653ji2c21z23jz6cw2123kl9xw1h63ks8w62213kubbj1w43l9d2m2363lg7yn2453lk6h32063m3bvy2713m80ul2523nbart1o33nlaem1m43no96s2513oe7uz2803oua011u53p38gt1s43p5d8b2713pacon1w13pe4ph1m33pi91q2603pn3im2723pn7gi2443pq2is2563pv6uo1z33qbanu2743rd8kg1x13ro9aw2413rzbcq2633s069i1w23s30z12323s9avi1y53sj9fe2843t439d2653tc2462333tc9z42813tdaca2303tj4q02723tn24d2033tr57h1x43tr6vf2453tyati2003tz5ig2523u09l21w63uaat61y03ug77d1w33uk59k1l63um5302463uu3md1r33uu9172743uwc0d1v03v4cxx2223v496p1t63vo7882543vr8kr2103vv54c2343vwaad1y13w7aqb2733wf92p2453wt8jm1z53x4aqp2103xw8uo2353y09j62613y5bxf1z63y87n31k43ys1le2823zb4u42743zv7p11l040546w25540g62n25540haqa1y040p9jx251412ash240417bki1q241earj1v041e2361v241k5yt24241sbhk1u341s3nl26241u0wd25441ub811z14247ti1z1428anc1s54293ae281429anm2614296jw1v042d7f727442g1tb26042g7xy1p543cane23043gdhv24443jahy21243m32225543n7o126043p9oi27043v67q1l444ca0u26144db6p28144h59x1r044x8ty28145z62x2444675lh20046canv1r046k6zn26446m6z41r346r3u51u447q6dh2744836id28448o76i2444986jj23049k9ue2404aabtm1z64ac4ha1y04ae8gq2514af9kc1y14aobkl2564ar42d1u54atamr1e04b166w1j44b964v2424bp1xz1m54bs9fp1m14bx6us2004bx9ra2414c48th2214c68sz1l04c86x62454cd8v02504cea8a1m24ce8tz1r04cg3ag2544cq7et2104cu8tp1n04cw8u72614cyagw2504cyc4o2624czbty1w34d260e1s64d27gw2744d68sj1p04d94oi2714dj55f1q24dt17s1h64e453p2014ea4m72344ej7sy1z04el8r22204er41i1r14er5by2664es6yn2754f4ac42824f58st1k04f68t21y04f7cev2214fc45g1q44fec011s64ff9hx1z14fgbtu2624fsaex2444fy8x22024fzcg51u14h19lg2614h47g52514hl6j42304hx8a52824i73br2754i9ap52644i949j1z04ib51n1u04ibbf22624ip6pt1t34is3tw2534je60e2824jvamz2204k89ng2304kbauu2124ki8og2424kobnr1y54kwbt71y04l6a151d04lt27g1u64lw6it2644ly9pf1o14mc5z32464mm53a1u04n54lb2714n57wp1i04n88cj2724na25c1t64nl28c1y54nq6tp2104nw7ps2514oh6x92234ov7en1n14pa7d42104pf7ks2224pk75v2234pp8sz2344pp5yh2454prbic1y34px8nc1s54qd8n52734ql4t72424qvc8s2764r9atv1q14r992o2004rj96k2024s88a62764sn9vo2334spamj1o14sy7z82714t18gh2354t45oh2204tndmn2624tnd661z34tv6es2244u669i2554u78zk2224u73pd1x24ub9jb2654uj7dc2524uq5dg2624ux6f01o24w37jg2124wc7nq1w44we3oj1m54wo65i1x54wp24h1h44wt7pt2004wy2592254x0a2g1v44x0aoh1p44xa6cr1s44xg7mp1r04xt2yz1r24y42da1s54yab2x2014yebpt2504ykbeq2554yo8j61x24yp6g12854yy22a2704z34c41k04z60r72544zcatq1u14zd5cg2864zg8ly242501at12325023j12155068kq23050a8mh21050j81024250pavg24150qa6528450t91z1y550u9m11x450z83y2125105co221511byy2145117f12645126cx2605180ne26251k6xq27551naj61w151tbmq22651vbaz27151v21x20451z8142525278ju27652d8x722152p50v26652x88m2425308ka2815346nl2015397oa1z153d4bi1o653e8ag1w253o9kt25053s9kc2625408ew28254327w27654a8nx1q154b8no21254d8bt1r154t9dc21454y8pd1r254z85e1t255582v1v455gd6i22555m8pw23055r7t527155y24c2545648m225256adet23056e82y27256f87g1y556h71u23056k5fy28556p7y91y256w5xr24057iddi23457m85g24257w86z1w257y80422257y85l23257z46z2845833h51z058t6xw1x558xb3r26159c6p326059ycjh27259y4nb1t459z23i2645a68381u25a86fa2505aa2p41h05ad7dh2515af6b52065af6932065aq96g2715bd4l41m45bf7q81q25bw6op1n05bybwi2715c5a4m1q55c725k2465cj70s2105cs6r52025d686j2625d67wr1r15d75ua1n55d98jg2615do60c1y15du7jv2225dv85w1z15dy8681v15dz5u42355eeb1g1z55efb2j2225eh7vw2205ej5202445er5fd1r65eu3pq1s25fd95i2515ffao62515fq9wc2835fv42u1y25g08ps1r05gd31s2145ghaah2115gl1gz2305gn4kj2555gsast2715gx69l2835ha6ae2605hb5i52315hh2c32125hj7sz2225hz5aw2565ia6oz1o05in7uj2225it8e12855j5a1z2845jq5mz2335k0bbo2125ke5on2635kf6i92635klcsy2825ku9dc2455kx9gj2625la7hc1g35lc9u51x55lj5oy1y45lt7mq1s15m12ti2425m7ape2445m87dl1l05mc8ec1z25mf4912615mubuf2365n581l1v65n89ry1w55nc93i2825nca8b2515ne6iv1s25nq74z2165o7c2a1r15oc74s1l05oq7tr2015oq7jm2155or6zb2805os7q71u15owb7i2315oy5ni2545p015u2365p35oe2545pg83s2605pnb0v2615pt7zj1p55pu6jn2305qgb3b1s15qi89n2355qt8sj2655r28vl2615rc72r1t55rj0kx2645ro5oi2425rt9v91x15s865i2245sa5z61w25sk9zf2825sld7j1z55tc5eb1x15tc6e31w05tm7002755tu4x01y55u04hr2755u2a441l55u81fx2145u956o2555u96mb2755ua35h2225uh8lz1u25upblw1o45v15292415ve47g1u55vi84s1u05vs34a1y65w04xd2555w557v1g65w62id1v35wmbht2005wubnx2855wva4j1g05wzaxc1y25x16l21z05xh5zb2835xi8dt1x35xl21w2065xr8iq2115xt7lm2125xu8ma2625xz8tf2315y469x2605ye6lm1z35yp69p1q05yt7pb2225z285c1w25z493v2725zsakg2536076r327360961324560g86l20660i70w27360v6111s060xcnf2206186h627461b5oz1h061j5y21s061k75y1t561o9ww1w261w1rd1w562e46226462k7cc2356319gt1y26314v61z063i7ti23163o9lb28264h4921w464k6f01k064m5wg23464y9ip1t5650clj261651a8v24665f5jn28365j9jr22065na1e1v365o75821265q8ne1y465s31f22365t4tz28165x5xe1r06685zs2106689kc1y266ea4523166hbs124666j5b01v167298525167a6wu25067f7lf26067g6wy1v067g5171z367ha64200680d231z368777u1y0687a3z23168j6am28168l3vs25668nbdu20168o5vb20068t6xk25068z6cb1p469b8aa1y369c5mu24169c6rc1i069c6vj1z469g9ci27169g9tv1y569j7351x069q65b2466ae5fa2626am2ed1z46ay9lj2716az76m1u06b53sa2726b699x2526b78bw2206bj8my1x06bj9ls1z56bm8632316bt89w2666by5cc1c46by42l2416co8vv2316cr6of2656cz6uz1v66d472z2606da3b82336dabt72266dh84o2716dq7ej1q06dqa562856dy5c22316e047h1n56e17752306ea3ef2756eh11y2056ei6dq1u06ep8dn1r66eq89e2316f16tl2106f29ff1v26f25ki1a26f53z12256f91zl2146fc48e2656fm6us2206fm8di2516fp24f1m36fw81r2406g06tx2766g578h2116gh1962666gj7od1s06gn6hb2506go6hc1w06gt7qg2416gt4e42656gu6j11y26gu6j11z16gx6iy1y06gx6kk1u06gy6hl1c06gy8ss2206h36ki2026hrb572566hr6h62506hz7nt1p46i389c2326i37so2866i50qh2436i590s2606ik4qb2136iq7iy2706j66fr2806j69ap2236j83sx2606j96qs1m06jc6dz1w16jk79g1t06jn9762816js6o42826jv4bd1a06jx8xy2006k04fd2246kp6uv1y06kv6yy2726l087x1w06lo57v2716lo49p2116ltc0i2456lu7231x56m46f42826mg5ig2516n857n1k36nf1ve1r26o8asf2316oa4g92006ol3ck2146onb9w2726op7192846ot85y2806ow7og2646oy5su1k16p48292516p63051m26pa8b92326ph80m2106po7fx2126q36mn2836qd8u91x46qh9yu1t46qr7x51x06qs5ts2346qy2lz1t56qz5672716qz1s61z06r37pf2646r77aa2856r90tk2306re81r2346rf73m2846ro2x92046rq46n1f56rq93p2446rs9tn1v66rz5c01m46s06d42206s39yr1o56sj68w2816so2j82736sp81d2406sq8h72836sr7361w56su41h2446t84c41x06td92p1u16tx22r1u46u48ic1s36uc61b2466uc70p2856uf2vs2126ufb8r1y16ug3v02466ui8gv2706uibkd2016uj9e22716uv42w1y56uw6l62756ve56k2856vh4iu2326vi5un1l26vk7of2816vt7u02756wa4801s06wm8y31w06ww7342726x23jp2656x76zj2016x87xl2546xd67g1y26xf3n21o56xkaso2756xob4s1l46xyahm1r66y16ph1t56yk2zq2426yoan22516yw4bt2366z7aq02856za64k1x06zo7ot1p270a4x01y570e8gp1z070q8hy1u270v8qm1q470y6fd2007104gn2407193gs27371g7d225471g79k24471h5o81x271ia9e27271s65k27271s47d2617284nc26172a1uk25172a5si1v172j55t23172l9ww22272m6md22072u59f25672w25d1y572x4ap26073842j1y07398311s073c5gr21673h3ox2317421ms1z074857p23174874y25174n8nn27674n5ti24574r8q726274t56r25374ybhq2257523tx23675416d1z37552pb1v075c4ul25575t1vt1y67608tu265762apb2617696ft1z076a81h1s076d8gz26076d86t1y076k9gt26676xc0k22577o6nm2647828br2727856lb26078b8f820278b6gl1o578j80h27078i5dp27578m5io28578o97y1r478p86u21078r6kd28178t6wl24378wbko22578y5vw1y078y7wv2217975nu28079f7w31y279i48e1s479j3wy28279u41623579w7pm22179x42j2717a07c62537aa5na2057agbow1y67ao5ej2307b367x2257b3cak1w17b75bv2607bnbhx1s17bo4ag2607bp6ca2107bw6pu1x67by82p2567c44mi1e07cb4b62407cv61b2317d4b2h2127dd4d41m47dp7wx2827dq1jm2467dx2lf2427ei7ar1s27em4yy2467eo4412447es61z2057eu2ak2617faaqx1x67fk6vd2737fp1kf2247fv3862607gdbad2327gi6tt2717gmbga2067gt2gw2657gx6yu2057gy6x82457h07632447hf6ks1z07hk4fi1t07hu9ap2647hw5lh2657hw4g32507i06eh1m07i48i51p07ih2k32057ip32g2127ivajp2757iz6602757jd4sv2707jebfk2747jo4822647jr2y12437jt5zl2057k37u22027k46bc2257k454y1r07k72et2507kg7bi2747kh41a2047ki6hp2427kj9g52627ko4h12507kv7id1t17lc81c2457ld6um1z07li45d2257m14f42407ma2uu1s17mc5681t17mg93u2117mi70h2617mi7pr2767ml43u2407na5i62547ne9wt2267nf6jj2307nh5gi1o47nj5x02867nv4392507o5bby2717o6bos2747o83m01g07o94g62057ob5jc1s57oo96i2617ou3821y47ou9zf2557oya0u2107pa5up1w67pba811w57pl4ld2557pn7y22817pt0pj2427q4cyo2667q5chb2757qg7pi1v07qj6ze2607r468j2067rg8b12017rxado1y67sb78x2717sk7yr1t57sw4jp2007t396h2257tj4hp2737tm4k12407tv2wf2667ty5sw2117u4bj41x17u4d302237uc7lv2707ue65x2517ugab22037ujbct2147uj5tx2117uk2zl2257uv2nq2467uv7kc1w57uw40n2107v36901z67v3apj2057v974p1t57vh25y1g27vhb8q2327vk6uc2627w05ry2207w86rp2607wi9gl2557wm8702707wm4fp1j07wm2t21s47wo3cj1z37wo31f1d57wz5mk2657x04hx2517x17z92557x9a621y57xb6wi2627xc4aj1y57xec5p1z07xq1gw2207xt8mg2117xx45d2727y48rk2567yo9kc1k17yp7la2627yvbj52137z15h52427z75du1w07zbc9d1z07zl52u1n67zn60k1p57zs6uv2227zy7ym1v28085dc26180f8wi25380n5e21v280r56a21080z5v01y580z5mn1s081336o1x68177po270819aij26081a0te22181jajr27581l9jk27481sbga1s481z51l222820af91x182k4b91z082p4zf24082y78028583k1pc20583qcvu1u583v86o25683y6an2808492z81z684f4zy24084mcep25584v4sf1j68506i420685984m26585c8ta20485d8bc28685g88b27685p6m81y085s53t1e085x2dm23085y7ne28186497i2738677sf1z586a5ql1p086d34a1x186f3kv24386h3oe20286i6j824586j8j51o486o2kd1z187d8ow28187l7nj26687z9lr24488b62n22188m3sf26088p2xn28488s9kh27688s53s2608947ir25589h86923489q1i625289r1i61m489t3vu1w08ab5ox2818af4zx2508as6m81x48au4tn2348b63631z58be9a11s58bl90m2618bl6x62228br9z81x68bs5c02618bx6wn1q18c54xy2708c73ti2118cb44i2708cb8t12628ce3c41t28cs62r2668cv3gi1x18cy86w1z68czawv2368cz5712868d23i01s58dj6n62668dk4wt1s08dk66d2768dm76n2258ds7vo2548du37x1w08dv8v42668dx3bv2508dy4vn1o08dz4uw2458e23qx2808ec4kr2208ec2w62858ej7k62668el64m2858eoal82338eqbjo2058er93i2668ey5qp2318ey3c32458f53zk2608f74sk1v68f75581w68fd44d1y08fd1p81o48fl42y1b68fvayt2758g7a3k2728g83jt2708g887y1k18ge43z1u08gjare1y18gk3x32018gm43y1z08gn51s1x08go50p1s08gr4w52148h475m2758h75og2528hf7hu2738ht2wp2338i02xb2208i74v42808i85u42448ib4y32768igafn2528ix8is1z68iz9s41z58iz6yi2808j45h61x18j96he2628jkb7k2608jn4hc2208jz8vl1y48jz4sp2268k04gk2208kga2z2058kq92s2628kt5p02018ku4hn2258l0ay52668l07uf2218l45vt2628lc4zy2608lh0ub2358lh7ns1y48lj9381m48lm6hy2848lz30a1z48m84b62708m8aqp1u18md8ia2728mf55v2408mi5ke2428mx56i2808mx8ll2038n161w2638n44p02418n57ha2028n87mt1r58np4hj2808npanu2508nv4im2608nv3y72208nw9ea1q28nz3lq1g68o16sp2468o29441z18o265b2668o46d12738od7vd1u58od93k1y58oe5621w28ogarz2238oi2vr2748ov2qw2868p04k01u48p4c872458p9dax1x68pr89h2258py69c2738py73b2028qp51d2628qq7752428qt5g32458r085z2118r55to1w58r64522208rb5821s38rh77d2618ri54t1z38ro4uz2648s39c02148s94r71u08sg2w31x58sm90q1p68sq5tr2508t1aia2568t27ea2738t55fa2508t636d2518t8b8w2758tk6ml1z28tm48v1t08tzaph2728ua4zk1v08ua3702538ug9nd2448uk44m2608un4vk1m08uv9m21x28v23zl1w08v38b31y68v94022508vb3zq2608vf41m2818vm5fe2758vm9wi2668vq5rm1y68vtdnq1y68w48py2768waanp2448wb67h1n48wc3yz2208wk7822818wq1cb1n48wr7zg2668wv81h2468xe4wt2448xi3gj1y48xjbh31x18xo45v2408xr9681q58xw4r31u68y03sb1z58y34pl1n28yaau32118yb8xm2168yc45u2628yj8ts1k48ym51h2408ym40m2708z340j1k68zc4b32238zl5tk1y28zn6f72358zp8df1x58zq40n2708zt7rx2019029u8206903bzu27590g57g27090l3z11z090o9iu1z690o3cj20090z6052339124xy1s09183b81v491q50t21491s2lb24591u3bu26091u2ak26291v3d71p091v48427091w50y1h59244dj2469261u42619265m520592i68i24592o31p27593k72x1z093l5b724493m5ve20393x3ta1l493z49l1y39405sr2529442qz2509483y21t094c6ix26294i45022594j3471u094p38e1q094t90d1y195b46c23095oam423695s2iu2459687mm27296c8h822196s29v2569732uu1j097556g1q39783l622097985v26597h3jh1z097q4lr1w297t2ai24397v3fe1z59843581t098774621498j29226098o3ge28098p5591z598z3wu20299329p2069956ns1x59995iw1u199hcnc22599k21f1w099w8a324599x2rl27099z8wj2749a76u51v69a77bk2419aabi12629ae87q2819ah42g2719ax74h1s59b93r92309bh4fu2659bs9371x59bu3uw1609cb4f92069cm31h2859cod2s2219cv2uh2359cv7yg1z19dq8ow2869dz3g91y69ef5cx2119el52i1c39eq8ly2139eu1ne1s09f7ax31w19fb6pq1s49fl27q1v29fm5gk1s09fp36s2509fx5ov2509fy3ai1209fz2m72529g03jg2009g338u2009gcbft2759gl8wv2549gr5vo2339h437e2609h65y31v49h83vy1s69ha3ml1v29hd6cf2249ho3cg2639ht8b11v39i13di2809i8c872149ih98e2409il5q51y59ip46a1w09ir32k2369is3bh1z09iybat2749j14541z09j33tx1s59j847f2649jc3ep2709jy2382019kt7nj1j69lqbjh2429m147j2459m21vr1z59m45yx2849m710c1o29m84461s29mqbrn2549mwcsg2449n31fd2109n81fd2409na91m1z39nh8jn2659njbee2729nl8sq2719no0ys1r59npcj52869o22gz2809o644o2009o65e82449o74e71w59ok5l52559oo1a42119oz2cp1359oz37b1w09p74wt2729p7a9z1q69p96d22769p92x82719pk8cx2729pvb1u2319q80p92549qf6nl2439qn55p2519qo3n72809qr5372169r22yb2009r473u2569r66n51n19r71ua1m59ra1yk2849rb3ox2209rc7j01z49rc5sj2829rp6mx2429rq93h2459rv5z72359rw7x52469sa1jb2319si2uj1z29ss48h2609t881h2729tj38v2109tk3jc2609ts3hs1y09u03db2809u0c4y2749udbmo1i49ui4go2469v88sw2529v85fm2209va8c92169vm2u72539w28is2159w79vm2759wp3y32709wr7b82759wz6s12619xdbyz2329xg33a1y59xg9r62619xt2ga2109xv2gv1w49xz6bu2519xz4vg2829y87ge2739y930f2609z37ou2719z923f2249zh3ml1p19zh7du1p19zn4x22019zy9h42859zzb2c254a0977a1s5a0h1ih201a0i5721y3a0kbym243a0mb0f275a0p2tk220a0x4nw1x4a132un200a155zc1y5a1747x1o4a19bwp1u5a1b2uq240a1b2v01k0a1c3u6201a1j3gh256a1j2c01r0a1k3cf1m3a1tahb224a1v364270a1y3ak1v1a210uo230a2b5pq1x5a2h3fv202a2p38e230a2q2ui230a2t2uh1w0a3c7x8242a3d77g1r0a3e8ln1v1a3m4dt1l0a3o33m200a3o6dx1u4a463nj1o4a4d8cf1n5a4e2q1131a4f7q0240a4i42t250a580t6266a5b3e41n1a5b6sb255a5j5wd1r4a5n3eh222a5r95w1o4a5s2kb1t0a5t7fu1i3a5x7vn271a656sq211a673ds253a6z7e81s1a7m6og210a7t3u0231a7x3g51x1a7y4ey204a834o6274a8b3p3280a8f4t11o5a8g3cr1z0a8h1sh212a956e2242a962hx240a9fabh204a9ka6o285a9lafv285a9u9g7252a9v94p284a9w37o270aa03yg266aaebq4252aap2ad260aaq3a0212ab09ay225abk29k1m0abo2pb253abo5jc265abt7ej1f4abw4t41x1ac093l204ac67ub226acg2vk1v0acla1o272acm5nl286acobxg244acp0c2222actagr255acw9hf222acw2dh1x0ad384k201adc85a252adk373275ady7uy1r1ae45p7263ae83at202aegang1f2ael2dw202aep9g2204af23rf1s3afga621o3afj28o265aft1n8276afy3pq240afz9fl271ag82x1200agd6wo245agp1tk1o1agsc5v1v6agw8tx221agx7ia265ahjal01k1ahsb4s251ahw3b61m5ail1cc1t3airaot233aix1i21v0aj57c51y5ajj9wt1u4ake7rn200akk3ld166akk98d224akl4y61u6akuc3r206al26a5240al48zz283al59k4283al6axc1t2alb5j3251ale5zo264ali8n9204alo69l234alx4ln242am8c4h1w3amlbuf1v2amm2e71i0amp3hd1y2amu24w1o0an13cm260anb5f5254anp3kv240anz2cz234ao61kc111aof3ai270aolaa2210aot3jd260aox2nn214aozbom203aoz74f1n0ap03lx200ape41k264apl83i225apl9m7284apu3yv1x5apy4231u3aq0bbm216aq1ckn272aq9b421w2aq92i61r6aqe3j11z6aql69q230aql6gd205aqs3wk215aqv2dc162aqw5tj264ar01n7222ar315z211ar416f271ar6ak2281ark307210art9o8272as02ys263as39s81m1asl5q1265asq60r1w4at867g1w4atk24o1w4atm9lj1f6atx4xv1v6au3bbi266au62nt242au63ot246aud2p7190auk3e3254av44px1v4avq26r285avs0pl213aw48yq1t5awn6js246awo25x261ax92tq1z0axu1f4235axz57y1v5aya6h5223ayr7n6223ays7kr254ayt1sq271ayxago224az0251275az96qb1u2aza5cd256azb4651t5azs4w5235azw2yw220b035qq275b042fw276b0c3tl1k2b0c9ji274b0d4hf261b0p2jl1g6b0wbt61k2b0w4hh272b0w9ni226b0x46t275b0y1b0236b118pt1r6b177te1y4b177p01z5b186uq1t1b1g3t3224b1g5g4251b1taxk1g3b1v5wg286b225bc1y4b2856i271b2g35v1z0b2j0p61z0b2q2zm1y0b2s9r41t4b2x2dh1p1b2ycbz1t4b306hl245b37ayl1t1b38cil263b3da021w4b3r9ph224b4i9ck246b4l34x1r2b4p4zq255b4q87o255b4rd7x1r6b4t4gm244b4u2sx221b4u7h01y5b5145q285b5f3m1234b5na1s212b5p7ax1v5b6c27n1t0b6fc4v286b6o6uu1n5b705u71z0b7a2gy212b7i2iy265b7l7ph1j3b7o54h1w0b7w9cw276b812on280b86a0g244b8c53k1x3b8ccac255b8ucip204b99999241b9d2sb241b9d80y226b9p4sv1w3baf24d1l4bb27gn266bb710q224bb87ut256bb872z242bbb3ho240bbbbcp1z6bbq1x91d2bcrahu1z3bdd42p285bdp3ez1z0be73bn255bed23p245befbi01m2bek2cx265ben3dp245ber5sr1p4bew3cp1u5bf18ts212bf7b461u1bfh6bi1z1bfn8y91n5bgb7ek276bge2zx280bgn4xz1x5bgp3g8250bh332g251bh45h71x6bhpase211bi77mt265bib4d6265bii2qf1j0birbdi284bj2a421z3bjg7wk211bjjckg275bjw46b202bke98d265bklbbt236bkt7kc1v6bl60ln231bld9eo223bm22a6272bmm8mz250bnp52j252bnvb3p253bo85xq1u0boz3af1z4bpn5me246bpu9nw1t2bq67ps1s5bq66wz1t1bqq1v6214bqv2y31w0bra1n8261bro5ye212brp6an271bs15zp1k4bs23q4285bs96am245bsg9tw275bsu2gq250btk7at265btz2zp212bu12y8261bu21tn202bu71jg1h0bu83tx275buw3p01m1bvg3m9246bvy97f231bw9805226bw98wh265bwj27n1i6bwja971i1bwn8q7263bwx6bl202bx7byv252bx94ph232bxi3q9280bxm2m5263bxx1yc251by6aog284bya2p51u6byd8g31w3byr39i256bz72mc1t0bzac8z272c02a4j253c063qb1w5c06a5a1f6c0m1s61y0c0q9k7271c0y6mp271c0z40f212c1fc051x0c1g9jo235c1m18d1o2c212fa272c277me246c2j6ee246c2o9jw1v2c2s5n81m6c3a2pk246c3j4jp1r5c3p2hw1u3c3q1vi281c3ra5k282c412eu1m2c419rz1q4c4q1zr216c556qe201c554nm245c584kz241c5adg1232c5l9y5261c5p6w81z0c5q1e11v1c5yb9i1w3c675w9241c681am1x6c69dbc202c6g2ss1x3c6s9fy271c6v3gt260c6x26n1h0c7181a226c7a3i2274c7g2f1282c7g7nv1m0c7k3bg1y4c7ra2b1v2c7y9n7241c8a5411z6c8u7hb1z4c907m1251c91csb1x4c93bck202c943w4236c9b0vn1p6c9e2i41s6c9x2ck1z5ca1601253caj4tv1x6cal3811m2cao2ev233car5wu1x6cb32iy270cbh5n41x4cbk9eu1v4cbl2dm1v6cbr2em286cbtb33245cbu9vb263cbz2nk1r4ccl1x6230cdpc84255cdq0se280cdtc0k1z5ce01yx1w0ceb2di222cec4f4241cei1z51b0cek8z5232celc9w1y5ces7b7265cet8qf1z1cew29r1u6cexaic202cf1bcw261cf41zj251cfb20c1w0cfzc59286cg40qh234cgh0qa1s0cgj9b8221cgt1yt210cgw8eh235cgx81f234cgy1zi200ch534q1b4ch71z61x0ch85ly221cha2kc1z0ci22bk282ci64hz271cih6sk276civ7rb211ciz2d8261cj55p11f5cj766n265cjd4be241cjm69a262ck56pf286ck8bb6255ckdbis245cl52j0211clp9l11m4clt5e2203clt2ej1m4clucc1274clvb5n1z5clz1hk281clz6s3224cm5a9z1v1cmd5vs244cmi269286cmu9kj254cn229w275cna8ur1r1cnd702272cnd9j31y5cnl7f7275co242u1u4coc310272cpt4ca252cpza2b1y3cq05ol276cq19q9286cq65j61p5cqc3kb260cqg3op1s1cqh5uw276cqiagh236cqq7821w5cqv7ey1y2cqx9yx1z2crm6r41v6cry8i21s1csl62m234csu6y0285cth39k252ctr46k221ctt7ie1u2cu14u71x2cuh4u7250cuw24m1u4cv31h4240cv573g234cve3nk201cwa25x1z2cwb2e61n5cwe4s0221cwg8ui251cwt9qv255cx1aa1276cx2adm1e5cx74g3261cyf56l1t1cz235m222cz32ag1u3cz71zr200czj3ir266czq2ce250czt2u5265czw6xt221d037ke265d0w8q61u6d1d7yz215d1x6nv1s2d1xarg275d2c73l206d2z9dl1m3d369hx1j5d3h72l274d3m9w31w1d3q1ym283d3s5sy1k5d4x2qn1n0d507er1o0d67aas1y4d6e2ka261d6g45k1y6d6k1xl1z0d6k5hu1z2d6y7r91o2d7171x224d751da241d7f63u1w6d7m5kw1p2d7p7tr265d8145u204d83415276d8487q242d8720b203d8db95254d8t288200d8y2uc263d975zo273d9q75y1y4da73nh1z1daj9za211dajbpm262dax522261day84t255dbe6po1w6dbi8d5235dbja9x273dc5cal1m6dce2cw1z4dcf2co1z2dcr4oq1x3dcs1s0275dctbno233dd46c9275dd43to246dd74jn1z6dd94hi1j4ddo3t9221de776i263dea4et284deg88o280deh2ra1u0dem35i234depb67244det3af246df722y1f1dfa39o212dfdcak204dfj936262dfl28f260dfr4cr254dft66s1v0dg06vq1r4dg127s1z5dg8136242dgf39d235dgl1q6274dgt269201dgzab7242dh27kl206dh75xc233dhr1wc1y4di949i1v0dim2s3286dio8lb214diq25j1x5diu9l0213dj13ma231dj79e7252djb4fq206djuc3e215dki42p285dkk24f1y4dlf5j11v4dls7ky1w2dm01sn1k2dm33f3210dm67g51o6dmbamq1l5dmn2821p4dmn3ti1x3dmxb8j215dn72hq226dnm7kx211dno8i61t3dnu1sf1w6do481o272do74vp1z6dou20t1r0dou9n1253dp11ix1y5dpd23z252dps6j7245dpv3gj1t5dq84kd263dqc1wv1x0dqk2jp241dr34bt1r0dsc4yl214dsj228272dsk7lg244dt04qw276dt085h231dt7bb8265dt85md201due24j240dus2lk220dv61za242dvi9i5285dvr0wq1x0dvz786221dwj64z234dwl5fe210dwm7gd1u1dx59q4244dxha9l202dxu1lt270dy42251r2dyj3o5202dyz8lm272dz022j1v0dz81o7211dzb11g1y6dzg28n286dzm7m91p4dzncvn264e0g1vh283e0s1yj1p2e1g14n205e1m31a1t0e1q36r211e1t3141a0e1u51b1o2e263iv262e273rh230e2q73a285e2z7e5252e315761e5e3nd8z286e3p54g221e432wj1o0e488xv255e4g8j2244e4hcxm1z2e4l235272e5b3xv260e5c7qi262e5r3f0215e6f5c4265e6jcd0255e6j2et1c0e6z5la1a0e7483e1z1e77a2y256e7d8sj1x4e7h9hu1y5e85b1r265e8696e252e871p81p6e8r0tp1q0e8t2081p0e8z6vt272e93cqs231e972ou1y6e9raq2216e9u6w51n1ea058e274ea48zy235ea57771y5eaa58a200eae8bf1v4eahbeq236eaj5wb1z4eau2a81k5eb92lf276ebd1qg202ebf1o9254ebn8xt1w3ebv2hs220ec8510255ece47n210eci3xx260ecpax81w4ecw8yi201edebbq266edi61r281edm489250edy9ye1y4eec91r1x2eef2z31w0eeh22q0s0eeo4et241eep94j1s5eer90j1y1ef32e5226ef6b8r256efh32h1n0efp3xk220eg38xz210egg8sz232egn8k2251egr5o41d1egs2l0266egtbg9222egt3q2286egxca81y6eh1546246ehj8u9231ehn2jd106ei02cy233ei621l282eia5p01r2eic1b8275eik1dn1m0ein5vi252ej9cbv1m0ejb5yd244ejd9id224ejga4w1q3ejg67r231ejw5501a4ek43hx263ek4cci1y5ek78ov1w1eke8d21y5eke8ms275eku3s21z2el03v9261elk6ht271elo89h255elu1ly1b0em74um222em73761m1emn735256emx5jb282en44li275en68ki234en96bs1v5enp3ux1u0eoo5xv202eor3dt266eou360161ep37qg1x1ep52c71x1ep57gx241epl36f1v5epr22u212epz2ly280eqb6tm274eqk4rc235er99z4283ercag8226ero7jb202erp28m1v4es51ot1e0es77oi244es72l31u0ese8821z5esh4dg275esvbse272et1c3j226et52c70w0etn4tc244etsblk263etz818251eu4ddq271eu7ddp221eu892j261euk1e1245euu9u8272ev74bk1x1eve2vd251evm2af252evw92i1x3ew33vs280ewv2pd275eww3621r5ex08l01x4ex22af262ex43ue1q2exd2aa272exq61n281exr67i1w6exx2j61o0exx2j71z0exy2dp1u0ey6al4266ey60dk224ey63jd273eyf3ms236eyjbzs202eyv2k4211ez3b4a262ez91dh275ezn2zs200f0ucrn284f0x8ad1w6f1f6nf262f1mc30225f1v9bi1x5f236on285f26bal1x2f2h89k284f391f91k5f3t1fg271f4534f1w1f4a5cu243f5o9pg200f5rafr245f6137e1v0f638kr282f638ou236f693qh245f6h46e241f6h33d1r0f6n92q1w6f6t2bq282f6z2ti250f75646205f7b1wl221f7m692245f7y55s1x4f827pu264f8g65b286f8h88t276f8l6im1s1f8m8ap1r3f8n9wy272f9f3op263f9l3lj204f9w1jq272f9x93g1q3fa15p01y3fa14101w3fa72bk1u0fae7u4266fak1u1271faz316271fb7a1j1x5fbj5en214fbj2f0275fbk2du1x3fbl0w3264fbr7th246fbw360265fc91pf1w0fcga3i262fcr5em204fdb7o6203fde4ih1z4fdm1si1x6fdn3ju262fdo800215fdva2p1v2fdw7d71w6fecas01z1feg5j51v3fei9kq265fet55n1e4ffsa1j245ffz4411c1fg02vh230fg42n0282fg83bs265fgq73t251fh27cb271fh52x2261fhe28l1t0fhn5kq224fhv6kc275fic1yq1t4fiq6jo262fj48s9261fj415z1y5fj71yv212fjm1ht241fjt3vk1z5fjtcj3266fjv6up282fjxahv274fk85yp216fkd3qq256fked0g254fkq5pn1w5flf80a1y3flfbkj221fly7s2245fm42zv1y1fn83wj1n5fnv6gm1v6fob4qb251foi5rc235fok65s204fpdb7r241fpd7861x1fplaq61v1fpr5xb271fpu9ta1x2fqc6j0254fr84we252frd8ud256frg3je284fricfw235fri26n243frn3d1270frp9qt1w2fsk4nw262fsm2hy285ft4b10231ft57rv242ftb3ur245ftd2th170ftg339256ftk1ym262ftx8hg251ftyb5w1u6fu30bp242fu68oi244fuhby2261fuk69u1y6fuo2qg1y0fuu2ep221fv4dbv274fvacyu274fvc9n7284fvh3r0284fvh2kb280fvl77u225fw03p5280fwk5p2244fxc4xg261fxe4e81q2fxk5zh234fxsa45272fxu9wy274fy1b57251fy22z51u4fy48xe283fy945b201fyb9x2234fyi8ai1t3fym5ke226fyn32f272fyr328235fzg9cn244g004ab1q6g0185w1o6g023q71i0g043o11j0g078l21x5g08bot284g0b5jn1y5g0o7da284g179ma276g1ebxs1u6g1n3bq260g1n1l8256g1n9lo1w6g1o4ed1r0g1u2vb210g2l95l272g2m4hb1w0g2m8bt254g2v46y232g2z2tr271g32b39251g353b3260g3o6tu205g3q1q3256g402x4250g483an1a0g4b0kd285g4s3cl265g4w70x272g4y2q2284g4y92d1y5g5p2131v5g653p21m0g6b50n200g6e8ma261g6f3hk1n0g6u323274g7c50j263g7y1tx282g8a7mp281g8h72a1q1g8j3fc1r3g8z4tt235g9q2lv275ga02ab0q0gb110o255gbj3rm1s0gbr4vw1g5gbz44z154gc0685232gcuabt1z6gd3are216gdhcxf1w5ge02yy280ge82tk1v4gek8vp1w3gev5oq1x6gfqcav206gfv74p1y0gg74ua1z5gga65h1q5ggk2sx235ggpaxv1t2ggu6vn273gh47y0233ghk3ps244ghn7q2214ghq2jf1y0gi15jg231gig6hc1p3gikawp1w2giqai11q1giw1t1250gjh84e266gju9on1w5gk00oz1x2gka5i0271gkj4ya273gkm5wv1t1gkq7y4222gkt438271gkt3e21k0gkx6rp1z4gl287b1w5gl427t202glc3me244glg2ld1r1glm40r1o1glq3gh1w2gmu49d240gmw0rh1z0gn12fm1w4gnc3w91s0gnd4sx1w5gnk7lh1x1gnv2ua285go07kw271go57e61z1gok513214gos1ok242gouay11o3gph3ge1u0gpj3fy1r2gpp8ff222gq10hl1r5gq61v6276gq83dv262gqgcsa1q5gqw4o31y0gqx6rt1w3gr8asg244gr96eu226gs270b282gsa3g4230gsf34g221gt03y1285gt21pw264gtg9ad1k5gts904282gtxb7w256gty8nu272gtz31u1s0gul2vo275gum2p8273gvfar5256gvf98n1t2gw03ow170gw03qo270gwk3dj246gwu3ub250gx93dv224gxn34p1o0gxvab8256gxw8cu275gxwb42261gybadc221gyu2900y4gyu2910k3gzm7zl272gzm87m1t1gzu45n250gzx8051m1h097ko1x4h0b7ue244h0g3ad170h0h4111o0h0v1xi1g2h196ia1n2h1d50k251h1i8zp1w6h1n48b1p5h1qa2e255h2l4891x1h2r8941u4h2s23c222h2y700251h3a4zc202h3c841265h3d55p264h3g7391l1h3m3a8251h402wi204h413zn275h484yu241h4i4xj204h4l0ug1m5h4n4vz261h54449275h571t1270h5lai4263h5l52n255h5l5up211h5uapc253h6195i261h698sf273h694sc1s5h6bdb7243h6e9tj234h6r6rm1x4h718f21t3h72bip235h773ky1r0h7v20r273h814101y0h8b1ap244h8f8f7284h9251k215h9460y264h9a4di265h9x2b1205ha24by211hae825271haf2vb221haiarv243hal390241haq23m1z1har62b236hb26lx1t2hb287j254hb95ai254hbb6xj235hbcc151u6hbj112225hbz3m71b0hc24t6242hc8632275hcf3p21f0hcl7ap276hcq9z3242hd50zo275hdo6ac1x1hdu40a275hdx6qd236he0bl8271he96xm256hea0it244heh4s2262heh8vh1w6hf173t1s4hf34fc220hf69nt234hfnamd1w3hfu4zs1g6hg390v1t5hgc0jc245hgc205204hgk3bb1n0hgp3rx1z4hgsanr241hhdb5k204hhk4k4280hhm5ou206hi38v31x2hi635n264hip3ta260hiu8z2255hiz8vr265hj03mx260hj53g81p0hjl1ro263hk13y9284hk64wv264hkr0eh271hku2o9225hla36m1n1hlb36m251hle8eq275hli5f11t0hlj2xa1i4hlx3ie1w0hmn4x9265hmt9eb286hmy1jc266hn2970211hn64ig1x2hn6c53203hnk7bq215hns9ij1j4hnz6z1242ho138h282ho63qr203hoe57s235hoj28u250hos28o1y0hovchi1y5hp62eo1p1hp921b1w5hpe4m91s5hps8j5254hpt6wq276hpv3901r0hq229y220hq51n81d1hq53sp240hqf72x1y3hqyayc241hr098a234hrm700225hro6hu234hru3t31g0hs545a1k6hs59hh220hs537s243hsd38v1y3hsqbqd281hsq9zy246hsqbty255hsr3hv1i0ht343m1t0ht329i243ht49a51y3ht82d81t2htl5zn254htt65c1x3hu09tu1r2hu73vp220hubbht1h5hul3yf1u1hux84v206hv81o9274hv99le235hvz43v230hw51yr256hwc96v1l2hwcbmj275hwm5nk246hww734202hxf3c7216hyb5nv265hyha3f1y6hyhbwd254hytcwv1y6hyw1a5220hz3a3m1y1hzn5fd232hzv5n7230hzv9d41p0hzw6up235i0n3up266i0q6621u4i0x68i200i124s31z5i167ra1m2i1f3rn1c0i1h9yd1z6i1ib3s285i1o5sx1n4i1x3h41u0i1zb5r261i253io226i2c86s272i2c7pt214i2i1ts1p5i2q4ru1k5i32b5f265i35cag245i3955q265i3aa23204i3f3nr1r5i3lak0262i3l5bm265i3sau2264i3u4na1l0i3z2wj221i415ge224i4c9rs1u0i4m4af1v4i4r2bl283i4z53u1y5i5119z241i5h86i284i5m3hy1u2i5v8gn1t1i617xp211i6412o281i648da262i655fc1w6i6m422204i6n49l1w0i6p8z21m1i6razg231i720fd241i7k9gc245i7l750273i7m5qh222i7t3pu271i8j7d5241i906t0221i9384u1k1i997if1s3i9cb83275i9fbrw201i9g49o240i9u818251ia3b7u262ia91w8232iai80b285iaq948273iau8ce1p6ib06ne231ibg8yf1u4ibg6oh1j1ibp365271ibt2u7260ibx744204ica7ag1l1ice4cl1o1ice4yh1u0ici2p2251icl9p21w4icm6pf1z1icm8ka1v6ics3ba285idbb93264idla7x1u3ie15dz1y1ie84zn1u0iee5nj1p4ief51v221ieg53e221iew8if226ieya9u226iey4zw270if75g6281ifb21t1c2ifj1ng1z5ifk4x1241ifka89250ifk2au262ifr9vf222ify2a0261ig785i1m3igi4ov1n0igi4bn1z1igj4bo241igr821235igu45h265ih090o1p5ih25bq261ih5b631y2ihf5uc1y0ihp511220ihy9rs246ihy1xc250iic3q21y4iir3zc1i0iiw5o3233ij86an231ij97ab264ije9ii223ijj8bi1z4ijo98x1y1ijzbgp1o3ik4b10276ik98pc1w1ikmahw1v0ikw3591u4ikz9rr263il04y51y5il13ys1x0il4cvb251il42hi1u2il54h4283ilp62f1q3ilv40u272ims1cw255imx54f270in2c6d221in63gj1v2in943s1q0ine5cl1n1inq43w252int5c11r4iny5yl261inz7ph242ioa89d1y4iob4wv226iok7lp256ioq547271ioraet1q1iow9rd1v4iox77l276ip27fq274ip52h3241ipi6od225ipj4ct230iq7css230iqc4oa1z5iqi3rs272iqr8r9256iqva7p276iqv9r7245ir05fy1o1ir06621x1ir36a9221ir74r2251ir84sf1u0irv7by236iry2nq262is12q91y4isa614205isn6nr1b6isn4eb274isv9k2203it93af1z0ite2131n5itf8e9255itj6ar233ito2h5241iua2sj226iub96z261iuh32x1y4iuj1pa282iunbk0226iuucsg1y2ivd4qj1w1ive6kz1g4ivv5sp286iw0aq8275iw23nh221iw94k5233iweain1n0iwg32o1o5iwia0b232iwt0ve1v6iwv2ou264iwv0vh215ix052v1u4ixe4yx1d2ixtc9z215ixw8f71l2iy070v1w2iy09bt1x4iy79jw206iya34b211iya3k1275iya9jm226iz7bpe254izcbov1b4izd3x5223izf5ec1t4izh7hb261iznb7d261izp41n220izt4ni223j0b9tv232j0b80z1u1j0g54v1u2j0jd1c242j1g5iq1q2j1k39x1t0j1x6cw206j1z6ar1u2j23202212j24c911x0j2a42q265j2a2f8251j2g1jc1x3j2i6zu226j2ka6c1w5j3b3dk223j3d5tl254j3n5081w0j3w8iw205j4326t205j4573i1m1j4a5nv1r4j4d8no266j4h49m1q0j4o3pu212j4rago241j4z5ad1s1j57bmy271j5b7dc241j5b7tx1w6j5w0uu1n4j6c3jn1x1j6da7w1q1j6i1gt235j7i1w2234j7l4rm1c0j7tajh264j7tb0y230j7ub101z1j7x6rk264j7x4821q6j7x3my232j8h64n191j92b9m215j9d3lg260j9lapx1x6j9t42m271jaw79q261jb3bxf1w5jbc9ds1c3jbe36k242jbf1oa270jbj5kq1x5jbk90s272jbm343241jbn71a252jbo4dx263jbr5eo242jcg9y41j4jcl0yo1q5jcmcxb282jdp2ud285jdq3sk240jdx4qt281je4bbq1w2je685r246jei7lu206jev2fi250jf31rl1z0jf63wm234jfj2fy240jfja7c276jfu7cl201jgh1m9135jgvahq1w1jh37yu271jh92e01m6jha6421u3jhm7i5231jhu98t256jid71e231jih3rh201jim8ui1y5jjg9e2212jjoalq285jjs5da273jjz3mf286jk62h5276jk67q91s0jk73pv232jkl6gx205jkt8k8224jku3rp261jl48d7225jl5229281jllbyx1x3jlw2ws270jm455p241jme4dm236jmq7o21g5jn531c231jne2mh1f6jo11ll260jo22uc1p6job50b276jof2qc242jog50l252joj9bx1n1jon36v284jor467285jp08ov255jp26ma1w6jpg9j9211jpn4gq1y0jpy8wv264jqi8151y6jqj2u4213jqv7zt271jr0401272jre2hp250jrp4b81w2js06zy283js1b5b1x3js27xe1x1js66vj241jsq8nc245jsq42l281jtx9pu222ju25l3284jugc0j1g0jug4lk272juza3a1z5jv564s223jvs3i81z4jwf369276jwv3w9251jx07rf216jx2bsn232jxc4fw281jxk1rc275jys8v01f1jys9s91g5jyz4ct240jyz5ti285jz04w41r4jz63yt283jz88ry285jzt71d271jzv6wr1v5k074fa233k0d9hy1w0k0m9tl1u1k0u52j1z4k0w8a4281k149xt284k197s61y6k1e3jf261k1e962254k1i48t275k1l3cg234k1o2c7275k1yd4m256k2c8wy221k2g8c61y6k2haig236k2o9g7223k2t5yb1r1k2v8u21z1k2x5bd1s2k3fa11243k3gb2e256k3m1pr1w5k3m50k1h0k3o1j8221k4942m275k492gv275k4e2kz264k4i3a5200k4k4ru216k4s9t71q1k4z7ml265k5023e250k538ps252k553jc1z0k5829h260k5d87a261k5i5ag264k5w2nr1c6k5z2le1h0k66bkt241k6e31d205k6n52u1q2k6r79i1r6k6u6jv1t2k6wao2261k6x9me271k6y8hs230k703eo210k7831d271k7c4n11r2k7j4ng281k7r2wq255k882or275k8d6yx222k8f43u285k9g6v2213k9o8yj1s5k9qdnl262k9t9ck244k9x29g1k0ka475k244ka52jw281ka553g1w1ka60pe266kag94x251kag33g1c0kajc7a1z5kaob7a1x2karb791x2kbca4k255kbc3rn261kbj8fi243kbl6i2242kbp87c254kcd7on261kcg4fi251kch62s231kcnbpv203kd43ct1u1kdq3yo1r5kdsaoz225ke0c901w2ke5cja274kec32y275kee8tj261keg5r81j2keg5qr272kem6bg1u1kes2qm202keu63n255kfraht1m0kge34q1w2kh03bo261kh2axy285kh35y81q1kh67fj285khgcif1u2khhcig263khh86b232khu8u8245ki343d236kig8tl253kii59s1x3kiwb3g261kj02y11z3kje3nb272kjj2i5284kk31y81k5kkl9301i4kl28b6241kld4sp1t3kle5t3271kll75j1m1kly8j5254km88x61z5kmfav21y1kmh4hy1w1kmocvs1y3kmy4341g5kn73un1w2knc97g235kne2t3250ko53sr276ko62aw264kom49c270koo4ae265kov71m276kpb7ey262kpda15205kpf492245kpibbz1l5kps49h280kqoci1222kqu8yd232kr48oe245kre9th1n5krg6zv261krg5q3271krp4s1262krs3iu1w5krs6mo225krz6y7281ksg9791l4ksh3q41x6ksz99v1s2kt24q4280kt943m254ktc66v1h4ktd4lz1y6ktq6km276ktv53u1v1ktyage256ku188j1v5ku4d48253ku77a51w0kuc6nr1u2kug7651n1kv28m01r2kv871n1s1kvc56q251kvo8jv200kvz52k223kw56ba1w2kwp52c271kxd46a285kxi4nu1v4kxs74y1o4ky29fj255ky78nq1y6ky96aw262kyc6kt254kyg45y273kym32v1k0kyr3ld1x2kyw9aw1y3kz37m91u4kz47ok1l2kz7aaq1y4kz995w1m1kzf5md235kzg8yi261kzg8yi262kzl9r4235kzm4qy1u4kzz2151r2l038jt1s0l068hp1z2l0n793252l0w76o253l0y9rb244l104kn234l1925s233l1bb4t284l1f778235l1p3r4272l1t3ed1t4l1u137275l255461y5l269ix281l2a9d91y6l2q19d273l363r6230l3k5bi1m2l3nbww1y2l3x59p236l4k5cf211l4k5dd281l4mc90285l4va74240l4w22u244l513j7224l5q6pn284l5w2me221l5y5lr266l6943w1f6l6j4uw1v6l7b7i6225l7b8tx216l7t9q61r5l805q1226l838n01x6l8fcg61q0l8i77e1w4l8k98y242l8l9671z2l8mck11k3l8t6py1g4l8v5hm263l8zaqg1y6l9e8qp226l9i3ym1z6l9p7vf281l9u8bj205l9w445210la460n251la52771s6lab45c234lae15k231laf6971v4lag8mh1m5lambhc1y1lau9zr1z1law3jh200lbe4kk245lbm5cy1w5lbt7kb244lc198v261lc2c041w5lcp38c224lcq3eb1j0lcw6yk203ldc4n6273ldf7f7251ldr3xo241le135p1p4lea5tj1v1led0r5285lek8sb270lem6sh224leocxf245les3au255let2i8254lez5hz245lfl891261lfl4ed222lfs2501u0lfu640262lfu5iw1z1lg23eh1x0lg63l5255lg76v8272lg93ew1z0lgh3vq201lgmbch1w3lgq5sp236lgr8rm276lgt9av230lgv18j274lh73yf250lha3oh1u4lhd5sr251lhj539236lhlazf225lhl4ea210lic63i1z4lig6b41m5lig8ck261lio8rl244ljc7nc222ljg9iz220ljg7gj222lk3brp251lk46x5261lkc5ak272lkr54q261ll05bj263ll938x262lli3m1226llpaz0280lls6cd266lnd68v1v2lnmb8a1y0lnw1fl1o5lo86b01x5lob1yp264lof3zk1z1loh9ep252los4701x0lp39uh1r2lp49uf252lp550j261lp573q1y0lp83vr224lpk1xt1w2lpl7da261lpq8j31q3lpscnt204lq09021w5lq757t226lq7crj221lqa6vc271lqgb17270lqg65w253lqo8ci1r1lqr6kt1q5lqz6i5225lr63tr204lrs1x8252lrx3ko231lry8fp271lsc3er264lsg3ld240lsi5dk205lsi6hl286lsk9h5270lsn9gf201lte66v263ltkbiz1u5ltub16234lu92591q0lub8lj220luf3ck236lul2x9204luzauv1x4lvb9sp240lvi5ao255lvm56u1x5lvo93j245lvscg21w5lvv9si1q6lw05qo1z1lw18ox1u4lw2apq263lw206n215lw4a5k234lw49kd284lwa5711y5lwfac31p5lwi7ge244lwk5oi242lww55n271lwz8cb255lx179o1u2lx279o1y2lx33nd224lx7bza244lxd42a220lxfbel255lxk1r91s3lxm9he203lxn6hr1w5lxs752241lxu5cm1y1ly35bd1j5lyb9wb270lyg8a8213lym2uy1w0lyp2as1z5lys42x1w2lyu80n272lz17zu213lz95yc231lzf83v1o5lzi8yv215lzo9fb1x6lzp1sv284lzuaud220m06b8m234m0k8z1250m0oakd1y2m0u6i21o5m1e50z245m1p6nq221m1t5gj285m1u3p21v1m1y3zr252m231n0273m24732262m2f30a275m2q4jr231m2x59m1m4m33b2c221m346mt225m349e6246m3m5qi271m406kg1i0m422wm203m444321q3m4a95j232m4a8td261m4g5ox281m4h37u281m4i7sr1z0m4r9qa200m4u9ga202m5f5gf240m5h3ti1u5m5jazn275m5x7ev202m61cuo1z2m6940q1p1m6g5bm1d2m6j1ny214m6l3pn270m6n3wq1p5m7sbby1z4m7u9cw270m82asi263m8ec5y1f4m8h6by221m8v4y1265m8v5zw235m9774d1z0m989yr1s0m9cbeb1y5m9u3gh274maa8kz241mab83w245mad9at276mah4zu1x3mahcls1s5max8lf1w0mb13fp225mb19vx1s5mb382e241mb57bf241mbkb291m4mbm1su232mbx5hd1x4mbz8pz231mc17u8212mck7111z5mdb7wd232mdc47m240mdrbe5276mdy6iy1y4mdz6vj231me057s242me1c0j1u1meq5kf1n2mer5po1t1meu5j5265mf76xb265mfe3ii1o0mfj8yy200mfj2qu1y1mfs3hk1r2mg93t61o0mgbaaj264mgf98a1y0mh07v6204mh34ol275mh851x1y2mha5ve255mhd8h01z4mhd76n1i2mhd53g225mhu9qw200mhv5s7251mhw8hu241mhy59i245mi07y6263mi28h9266mi36yy1u3mie4ne251miqazc251miz2r3255mjd765261mjm8ui1s6mjs8ut264mjt73f261mk282k245mk33lb252mkbaxp1m1mkf4v1235mkz6q91y6mlc1nx286mlfatr245mlg8zy274mlq9lp1v0mm5cbi1v4mmi2u9262mmu3g9241mn2aqu286mnc7ii1s5mne3ut271mniawc253mnp8gx1y0mnra7t211mnv97u223mo264o1z5mo438e1x5mop51c242mozati1t2mp4ae5204mp650w1u0mp66uf1s0mpa7tb284mpa6eh1x1mpe5jd255mpk87q254mpr5ua233mpx6l3222mqjb6p273mqw7d0201mr099r1v4mr2a8y220mri8c11s4mrj54x284mry6wa241mry5or215ms1agg1z2ms68ak1s4ms780e280mspaud283mt75p81z2mt87uv213mtd9g3271mtx5r1233mu18xl234mu2a61276muf9tr1x4mugcam271mve7j5272mvn4hd231mvv5f41x5mvx9jp1y3mwl8dh1l5mwn9wp260mwv8wi284mx02lg212mx4cd71m4mxi7uu263mxo8f61y1mxq63t285my01cm222myk39w276mys9xk206myua2s250myub171y5myx2dl221myx644222mz47qy1z3mz58ot1x0mzo3v9211mzsakn240mzt8vf233mzvan5270mzx5h4274n0470t1n3n082pb264n0obds1z0n0p6pd242n0t8sw1u1n196a7266n1c7li1v4n1j8tk241n1m6b5250n1p6yr241n1q9ss264n223pp1p5n2bazo1x1n2g4wy1v3n2h9wx1y0n2ibhh1y6n2l887254n2q7tq211n2s9ng1n4n384uj1t6n3c2ee201n3fa25230n3s88n231n3x5qz1y1n4e9c2230n4f1lw252n4h8g51j6n4m4x81w4n4r8q6252n4wah5272n554801s0n5766c273n5849m212n5a9sw200n5d8ao216n5j41a284n5k4ce243n5m1s1264n5r1bh1o1n5w3gp262n617ls276n649331v2n6aat61z5n6dby2206n6k2d21y5n6k8uw270n6n1s2215n6p5w4251n6r8va202n764t11s6n7ac6j1t5n7m8de285n7s86j250n7t40m1w5n7v992253n8789f263n877i8235n8c4gy1y5n8e6w1255n8j9fi244n8x8hj1z5n97bq8225n9ob1p262n9r9px224na48rl1z0nah2v41x6nax6w4284nbe1u61k4nbicxv1s1nbw9sc1x0nco90q231nd445q214ndebqg253ndj90h235ndo8zk270ndz5yy263nej6v7225nelak21w1nenbb51r1nepbmg266netaju1m5nf895p202nf98481x1nfa2wb246nff9s91x2nfy8x31w0nfy4ux254ng19jp254ng3amj1o6ng48rb204nga9391t5nggagm272nh08uj214nh3a25216nhic3p273nhp9vn1w2nhv59f274nhxa35261ni4b7w261ni69ss241nia9n61z3nit5gw215niybqy251nj87zn282njbc9c246njh8bf266njp5yk1w1nk2bvq256nkn8tx230nkoah8245nkx3p7241nl5a3z286nlf7cu214nlt9u4270nlx9ff1s5nlx3o6242nn04qe275nn52ke130nn68lh254no4ar6252nob5jf1z1noh9ws241noyd86224npe5kj1w2npp9r9272npr9ad1o2npsd79284npsb9r270npwbsz1q2npx6pz1x5nq35ie271nq7apz1x0nr3aqq226nr8cq7201nru66n253nse7te1o0nsg0p4265nsw9nx1u6nswajp260nsw3ic1z4nsx7y7221ntv82r1u1nu229q1w2nuu6qx1x6nv38zi241nvf82k1k2nvf3an1f4nvg2731x2nvl7tm221nvy0o7276nvy6ux1r4nw38kw1w1nw38t01z0nw58rs274nw87z0256nwf9a9255nwh860280nwi7q11z3nwm5sh200nwp6zd205nwv8671m0nx529t1z3nx55jm206nx5aaq285nxc4d5235nxi5p8264nxu9fr234ny34i8266nyha5w250nyh1sk1z0nyj12e283nynatu220nyxdb9261nzcc36242nzi83v1s2nzx2xs1t2o05bax276o0i8w71x5o0k1u41i2o0sbps1i4o0ubdy1t3o129bc1q5o1e5a9271o1i3x4230o1q86s203o1q86s1r4o239lh1x5o299rd1t0o2dd5r225o2g67m1m1o2h6k11s6o2j7ep241o2kamv246o303jt1z2o3bai31w3o3k4ye270o3l1my225o3p3dl1x6o414c61x4o44ace1z2o4j5z6275o4r40p235o526id283o5394h253o542yn1z5o5724l252o5j91a1u4o5k6ip240o5w6921v2o6badb1w0o6dafi235o6m3vf215o6r9iw236o7893y1y6o7ccsx284o7e5k8265o7e2fn1l5o7y804205o7z7wx231o84alq252o8jaux262o8jaqo275o8maes281o8s4wy253o8v672236o91a4d1n1o9e5ph272o9t8o1215o9uadj244o9x7s4234o9zau6240oa35ts282oad79x213oad79x203oambj4235oawam01v0ob27iw282ob92zl263obc8fp256obuai8220obw4ge1v4ocibbf260ocp3yz275od23yp212odnb21274odu6hu233oe25eu1w2oe67da246oea1021z3oefac11l6oen2pz205oes7ek273oetcz1270of55m51p1of64mb254ofgcgf272ofg4g6205ofh3r1245ofj9cm263oflamd1u6ofs9xn205ofy50j1t6ogy20f265ogy5b5211oh099x241oh402w222ohi1ar253oho62f1t4oi4b2s260oi77q51v2oj7bkn241oji3u5263ojz99z1g4ok23wi203ok84ta225ok944u284oka1j71z6ol27pt1t3ola9vp1l2olv5cn205olxcvx276oly5rv216oly2u2252om07cl1n3omzb90285on39zf1q1ong9my1s0ong4gn1v1onh5k1220onn6lg260ontac31y0oo47t4286ooebgu235oogby7201oog9w8273oojarj260oot2tj1s2opf3sn1w1opn8sa245opn6lc274opn7if266oqaar7255oqc8h01p5oqg5n91r4oqw7gx201oqx684286oqz571246oro8tf252ors5c3225ort5y8232ory3s3261os28yp252os9d5o284osi66x252osk6o4236oslajr242osx9rv271otc40x245otd1wf1q3otj57r1m4otoapo211ots3nt232otx5b4265ou09t4210ou892p221ouac3l220ouj9fj262ouy59f1t4ouz1kx236ov58nm265ovgaja204ovt8ro1t6owjbly231oxa3rm215oxe4bq281oxwasu261oy73hf244oymagn1o4oz59x11x5oz75e8252ozi6my265p01ag1285p054xb252p0oa291y2p0r5fx1t0p186c71v2p188fo232p1cbqg1w2p1r7e1252p22bdp252p248ib262p2h7481z4p2xaa71z6p3t0z11l4p3v5uz203p44cg31u5p4655e204p469on286p48aw71v0p4a71l255p4c7ds216p4ga44251p4m5hl1v4p4xciw205p4x5u0272p4ya4c236p569wc251p58bha1q6p5k5t1282p5o95u1t3p5x8a71r5p5x831283p608x81p2p66bri272p684e91s0p6968s1z5p6kbns1q3p708pr215p75688286p7b62f241p7iaqz1q0p7t75h241p7ybml236p854k61y1p8j3am243p9m99t1z1p9q1y9244p9u8a1212paa1kl235pad0k8214pat8h3260pb4b90250pbg95z232pbv8y11z0pc05wd1z2pc98gn251pcg4281e0pcm6m4255pd4bb9253pdc263272pdkbzg261pe542j221pecbur1z6pej7vk231pf82p91s2pfwbs6286pg5cla1y2pg63zc234pgr7go280ph94qz220phf6zo245phf7yg242phh7ky245phyb0w260pi4bf4241piqae1241pit12k272piy6fw244pj02k91v5piz6s01v0piz7tn261pjbbxj1r2pjdbtc216pjv4vi280pk06vh212pk5bsf215pk9br01z2pka903265pkj96g251pkm7c21x5pkq2cc246pkvaf11z6pkx3w61t5pl55vh1r0plj8wf1m2plv8g4252pm48ma260pmi4ed1t1pmj4bg1y6pmx5ik260pn39i5244pnhciy1w4pnk4bi222pnm9i61r3pnq4fl1x3po06m5284po27ua266po261w220po2cct232po7bfo1i6pofav6222poobj11y2povbbw203pow86k274pp1bms225pp38vb286pp9btt266ppk9m4215pptdl7211pq595h275pq8502243pqaag8231pqba0b1t5pqm5bh214pqm4sv220pqwa9b251pr4bcg1q2pri3r51w4prr9uv1p5ps3bcy274ps33qd1z4psc5yd215psd6ce1q4pse68w265psk6j1264pt20yp232ptbbsg265ptd2t1223ptj2am1d5ptv5x1285pul0qk1z5pup6ca221puv7e3221pvaaja1u0pvh94p1w1pvm7vx1w0pvo5a01z5pwq3ef242px0518234px06e1274px1az31s4pxf6kk261pxn5wf264pxparg1u1pxr1da213py02hg213py51id262py871u1w0pyqcel235pz45ni243pz67a7263pz8d0v262pzhbyx232pzn1xj1t1pzy9eg285q007b21w4q0k1qj242q0k3xb234q0w7nd246q0xbga1p4q0x90c265q103l61o4q16amj1r6q1c3kh1p6q1c4up282q1fd0y221q1h7ab232q1j9gh241q1ua9s1t0q1y64c1w0q2eato1m1q2k4g51r1q2n0b7264q33ctr251q37a0i272q3l25u1x6q42bba254q4b6tn274q4r5ch202q586xo1o0q5e53d284q5icmk1z2q5la03250q634i2265q6d3t9261q6icrd266q6max71u2q6w6m91y5q7ibbs1z6q7ibum201q7n4e4251q7o8g8264q7y9yh1x0q8ob3l274q8p4ku275q8tad01t5q8w4uw1q0q902ii286q9282f253q9ha1r200q9ka5f274q9o97f1w1q9t82c275qa93av283qab3bs156qav3qz1w4qay5hp1v5qba9zn276qbaa661z4qcd2te1w5qce3cp235qcn0ny1p2qcqadr262qcz8rh1o5qd37vt1q3qdndcz1w5qdp5fj204qdt5uy251qe59ty264qee2zg1j1qf45w91o6qf6c1w1j5qf8b9a225qfe8uc1j4qfna6j271qfo0rg210qg43x8225qg4dj5275qgc4ny284qgcbpe244qgtaab1y6qh27pc203qh54eo1t1qh76cy1l6qhi88s275qht61q260qhyaeb262qi9a26265qigdgb1v5qip5ot235qiw9t0272qj06k5254qj17mi1x1qje9qz250qjj4fm1q4qjua5k240qjvas51y6qk438r252qkbap8210qkl8jp223qls7ul262qly70o224qm24o6232qmebc71z4qme504255qmu76d265qmy2vh1p4qn430h255qn94pv245qne6kx274qnoa7l1k0qo5a8s1z1qo85c1284qor49h1z2qotc4p205qp178m1t0qp43qs265qp9at11u5qpl2s4226qpq1mu232qpx6cn222qqxbj21w0qqz5421t4qr43l41r2qr43xz241qr77o51t6qra8wr1w5qrd317263qrj8kp282qrnaiv215qrqaqy252qrtcrf1s4qs54py244qsd73x224qsw5b71l5qsy7m41y6qt3bit252qt44rz275qt857m1v3qt93my263qtb7pa220qte3t9276qtj3gb1n4qtlaay273qts8av255quh7m8201qv2ar91t2qvkbct244qvo7sq264qwa6h71q6qwhco7271qwq3rt265qx56oa241qx7cex242qxd68r1q5qxx3if275qxyb1t243qy16cj1x6qy425s243qyg2g81o2qyoaq61w6qys68i1s0qyy3sm232qz4a61282qzac771w4qzf4fn1s5qzi67b1y1qzm5wn204qzm5wm204qzt6js242qzt5js286qzvap3224r05a6w266r0h7cy1y5r0o8ry1u2r0t9ah246r0u9w2263r134v1244r1k9ed220r20bl1246r225s8202r2a5e61o5r2d7w71z5r362xv266r3lbr01y6r3l9fy240r3x2k3245r3y8r01s3r4f5co1s6r4t2vk232r5171i1y1r53doj242r56a97261r592fk244r5acdg242r5k8vx280r5r7fq1r5r5u070235r6h22p250r6l7xg1t4r77bgn1x0r829z0204r9840y1s0r9g5bx1v1r9h0z1263r9l8oi216r9x9d11y5ra26uj272raea1s241rae9j2244raj5rn285ranch0276rap3nm1v1rbm73u252rceadf260rcfaj21m4rch5xq254rcm3fn1v1rcp8d4231rctaa71r0rd010h284rdiau7220rdjcr5281rdocnk284rdz5ui1y2re27ow282reead51q0rek4gx214rex61k274rf75jx226rfc5ki1w4rfh7i5271rfj72y1t2rfu5r3215rg05tm1t1rgg7qp1z6rgw97k1x4rh11z4255rh15j8200rhd0v5255ria5i4212ribaiy1y5rik77p1y6ripc3i281rj0bdl246rj0bgx1x5rj660x255rj632h200rjmc6d1y1rjn6qc234rk9bqt223rkb4rv1u1rko710262rkt964282rku9r7274rl866b275rlg5u0256rm07nv266rm05hh200rmf765246rmj0m61z4rms8f41z6rms5uf265rmv7sf212rn1690265rn36p8275ro4bdq1t5rod6yb266rq1b8r243rq5234281rqb0lr255rqc1ze1y1rqg8vu1u6rr36o41x4rr92vh1z5rrbb8v1x0rrn4o3246rrn9jo263rry1vu1t0";
+/* Messier objects, all 110 [number, RA (h), Dec (deg), magnitude, type, common name] */
+var MESSIER = [
+[1,5.575,22.017,8.4,"Supernova Remnant","Crab Nebula"],
+[2,21.5583,-0.817,6.5,"Globular Cluster","Globular Cluster in Aquarius"],
+[3,13.7033,28.383,6.4,"Globular Cluster",""],
+[4,16.3933,-26.533,5.9,"Globular Cluster","Globular Cluster in Scorpius"],
+[5,15.31,2.083,5.8,"Globular Cluster","Globular Cluster in Serpens"],
+[6,17.6683,-32.217,4.2,"Open Cluster","Butterfly Cluster"],
+[7,17.8983,-34.817,3.3,"Open Cluster","Ptolemy Cluster"],
+[8,18.0633,-24.383,5.8,"Nebula","Lagoon Nebula"],
+[9,17.32,-18.517,7.9,"Globular Cluster",""],
+[10,16.9517,-4.1,6.6,"Globular Cluster",""],
+[11,18.8517,-6.267,5.8,"Open Cluster","Wild Duck Cluster"],
+[12,16.7867,-1.95,6.6,"Globular Cluster",""],
+[13,16.695,36.467,5.9,"Globular Cluster","Great Hercules Cluster"],
+[14,17.6267,-3.25,7.6,"Globular Cluster",""],
+[15,21.5,12.167,6.4,"Globular Cluster","Great Pegasus Cluster"],
+[16,18.3133,-13.783,6,"Nebula","Eagle Nebula"],
+[17,18.3467,-16.183,7,"Nebula","Omega Nebula"],
+[18,18.3317,-17.133,6.9,"Open Cluster",""],
+[19,17.0433,-26.267,7.2,"Globular Cluster",""],
+[20,18.0433,-23.033,8.5,"Nebula","Trifid Nebula"],
+[21,18.0767,-22.5,5.9,"Open Cluster",""],
+[22,18.6067,-23.9,5.1,"Globular Cluster","Great Sagittarius Cluster"],
+[23,17.9467,-19.017,5.5,"Open Cluster",""],
+[24,18.2817,-18.483,4.5,"Asterism","Sagittarius Star Cloud"],
+[25,18.5267,-19.25,4.6,"Open Cluster",""],
+[26,18.7533,-9.4,8,"Open Cluster",""],
+[27,19.9933,22.717,8.1,"Planetary Nebula","Dumbbell Nebula"],
+[28,18.4083,-24.867,6.9,"Globular Cluster",""],
+[29,20.3983,38.533,6.6,"Open Cluster",""],
+[30,21.6733,-23.183,7.5,"Globular Cluster",""],
+[31,0.7117,41.267,3.4,"Spiral Galaxy","Andromeda Galaxy"],
+[32,0.7117,40.867,8.2,"Elliptical Galaxy",""],
+[33,1.565,30.65,5.7,"Spiral Galaxy","Triangulum Galaxy"],
+[34,2.7,42.783,5.2,"Open Cluster","Open Cluster in Perseus"],
+[35,6.1483,24.333,5.1,"Open Cluster","Open Cluster in Gemini"],
+[36,5.6017,34.133,6,"Open Cluster",""],
+[37,5.8733,32.55,5.6,"Open Cluster","Open Cluster in Auriga"],
+[38,5.4783,35.833,6.4,"Open Cluster",""],
+[39,21.5367,48.433,4.6,"Open Cluster",""],
+[40,12.3733,58.083,8,"Asterism",""],
+[41,6.7833,-20.733,4.5,"Open Cluster","Open Cluster in Canis Major"],
+[42,5.59,-5.45,4,"Nebula","Orion Nebula"],
+[43,5.5933,-5.267,9,"Nebula","De Mairan's Nebula"],
+[44,8.6683,19.983,3.1,"Open Cluster","Praesepe (Beehive Cluster)"],
+[45,3.7833,24.117,1.2,"Open Cluster","Pleiades"],
+[46,7.6967,-14.817,6.1,"Open Cluster",""],
+[47,7.61,-14.5,4.4,"Open Cluster",""],
+[48,8.23,-5.8,5.8,"Open Cluster",""],
+[49,12.4967,8,8.4,"Elliptical Galaxy",""],
+[50,7.0533,-8.333,5.9,"Open Cluster",""],
+[51,13.4983,47.2,8.1,"Spiral Galaxy","Whirlpool Galaxy"],
+[52,23.4033,61.583,6.9,"Open Cluster",""],
+[53,13.215,18.167,7.7,"Globular Cluster",""],
+[54,18.9183,-30.483,7.7,"Globular Cluster",""],
+[55,19.6667,-30.967,7,"Globular Cluster",""],
+[56,19.2767,30.183,8.2,"Globular Cluster",""],
+[57,18.8933,33.033,9,"Planetary Nebula","Ring Nebula"],
+[58,12.6283,11.817,9.8,"Spiral Galaxy",""],
+[59,12.7,11.65,9.8,"Elliptical Galaxy",""],
+[60,12.7283,11.55,8.8,"Elliptical Galaxy",""],
+[61,12.365,4.467,9.7,"Spiral Galaxy",""],
+[62,17.02,-30.117,6.6,"Globular Cluster",""],
+[63,13.2633,42.033,8.6,"Spiral Galaxy","Sunflower Galaxy"],
+[64,12.945,21.683,8.5,"Spiral Galaxy","Black Eye Galaxy"],
+[65,11.315,13.083,9.3,"Spiral Galaxy",""],
+[66,11.3367,12.983,9,"Spiral Galaxy",""],
+[67,8.84,11.817,6.9,"Open Cluster",""],
+[68,12.6583,-26.75,8.2,"Globular Cluster",""],
+[69,18.5233,-32.35,7.7,"Globular Cluster",""],
+[70,18.72,-32.3,8.1,"Globular Cluster",""],
+[71,19.8967,18.783,8.3,"Globular Cluster",""],
+[72,20.8917,-12.533,9.4,"Globular Cluster",""],
+[73,20.9817,-12.633,10,"Asterism",""],
+[74,1.6117,15.783,9.2,"Spiral Galaxy",""],
+[75,20.1017,-21.917,8.6,"Globular Cluster",""],
+[76,1.7067,51.567,11.5,"Planetary Nebula","Little Dumbbell Nebula"],
+[77,2.7117,-0.017,8.8,"Spiral Galaxy",""],
+[78,5.7783,0.05,8,"Reflection Nebula",""],
+[79,5.4083,-24.55,8,"Globular Cluster",""],
+[80,16.2833,-22.983,7.2,"Globular Cluster",""],
+[81,9.9266,69.067,6.8,"Spiral Galaxy","Bode's Galaxy"],
+[82,9.93,69.683,8.4,"Irregular Galaxy","Cigar Galaxy"],
+[83,13.6167,-29.867,7.6,"Spiral Galaxy","Southern Pinwheel Galaxy"],
+[84,12.4183,12.883,9.3,"Elliptical Galaxy",""],
+[85,12.4233,18.183,9.2,"Elliptical Galaxy",""],
+[86,12.4367,12.95,9.2,"Elliptical Galaxy",""],
+[87,12.5133,12.4,8.6,"Elliptical Galaxy","Virgo A Galaxy"],
+[88,12.5333,14.417,9.5,"Spiral Galaxy",""],
+[89,12.595,12.55,9.8,"Elliptical Galaxy",""],
+[90,12.6133,13.167,9.5,"Spiral Galaxy",""],
+[91,12.59,14.5,10.2,"Spiral Galaxy",""],
+[92,17.285,43.133,6.5,"Globular Cluster",""],
+[93,7.7433,-23.867,6.2,"Open Cluster","Open Cluster in Puppis"],
+[94,12.8483,41.117,8.1,"Spiral Galaxy",""],
+[95,10.7333,11.7,9.7,"Spiral Galaxy",""],
+[96,10.78,11.817,9.2,"Spiral Galaxy",""],
+[97,11.2467,55.017,11.2,"Planetary Nebula","Owl Nebula"],
+[98,12.23,14.9,10.1,"Spiral Galaxy",""],
+[99,12.3133,14.417,9.8,"Spiral Galaxy",""],
+[100,12.3817,15.817,9.4,"Spiral Galaxy",""],
+[101,14.0533,54.35,7.7,"Spiral Galaxy","Pinwheel Galaxy"],
+[102,15.1082,55.76,9.9,"Spiral Galaxy",""],
+[103,1.5533,60.7,7.4,"Open Cluster","Open Cluster in Cassiopeia"],
+[104,12.6667,-11.617,8.3,"Spiral Galaxy","Sombrero Galaxy"],
+[105,10.7967,12.583,9.3,"Elliptical Galaxy",""],
+[106,12.3167,47.3,8.3,"Spiral Galaxy",""],
+[107,16.5417,-13.05,8.1,"Globular Cluster",""],
+[108,11.1917,55.667,10,"Spiral Galaxy",""],
+[109,11.96,53.383,9.8,"Spiral Galaxy",""],
+[110,0.6733,41.683,8,"Elliptical Galaxy","Satellite of the Andromeda Galaxy"]
+];
+/* Bayer designations (major stars) */
+var BAYER = {"dubhe": "Alpha Ursae Majoris", "merak": "Beta Ursae Majoris", "phecda": "Gamma Ursae Majoris", "megrez": "Delta Ursae Majoris", "alioth": "Epsilon Ursae Majoris", "mizar": "Zeta Ursae Majoris", "alkaid": "Eta Ursae Majoris", "polaris": "Alpha Ursae Minoris", "yildun": "Delta Ursae Minoris", "epsumi": "Epsilon Ursae Minoris", "zetumi": "Zeta Ursae Minoris", "kochab": "Beta Ursae Minoris", "pherkad": "Gamma Ursae Minoris", "caph": "Beta Cassiopeiae", "schedar": "Alpha Cassiopeiae", "gammacas": "Gamma Cassiopeiae", "ruchbah": "Delta Cassiopeiae", "segin": "Epsilon Cassiopeiae", "betelgeuse": "Alpha Orionis", "bellatrix": "Gamma Orionis", "alnitak": "Zeta Orionis", "alnilam": "Epsilon Orionis", "mintaka": "Delta Orionis", "saiph": "Kappa Orionis", "rigel": "Beta Orionis", "meissa": "Lambda Orionis", "aldebaran": "Alpha Tauri", "elnath": "Beta Tauri", "alcyone": "Eta Tauri", "gamtau": "Gamma Tauri", "deltau": "Delta Tauri", "epstau": "Epsilon Tauri", "thetau": "Theta Tauri", "zettau": "Zeta Tauri", "castor": "Alpha Geminorum", "pollux": "Beta Geminorum", "alhena": "Gamma Geminorum", "wasat": "Delta Geminorum", "mebsuta": "Epsilon Geminorum", "tejat": "Mu Geminorum", "propus": "Eta Geminorum", "alzirr": "Xi Geminorum", "capella": "Alpha Aurigae", "menkalinan": "Beta Aurigae", "theaur": "Theta Aurigae", "iotaur": "Iota Aurigae", "epsaur": "Epsilon Aurigae", "regulus": "Alpha Leonis", "algieba": "Gamma Leonis", "denebola": "Beta Leonis", "zosma": "Delta Leonis", "epsleo": "Epsilon Leonis", "zetleo": "Zeta Leonis", "etaleo": "Eta Leonis", "theleo": "Theta Leonis", "spica": "Alpha Virginis", "porrima": "Gamma Virginis", "vindemiatrix": "Epsilon Virginis", "zavijava": "Beta Virginis", "delvir": "Delta Virginis", "zetvir": "Zeta Virginis", "acrab": "Beta Scorpii", "dschubba": "Delta Scorpii", "pisco": "Pi Scorpii", "antares": "Alpha Scorpii", "wei": "Epsilon Scorpii", "musco": "Mu Scorpii", "zetsco": "Zeta Scorpii", "etasco": "Eta Scorpii", "sargas": "Theta Scorpii", "iotsco": "Iota Scorpii", "girtab": "Kappa Scorpii", "shaula": "Lambda Scorpii", "lesath": "Upsilon Scorpii", "alnasl": "Gamma Sagittarii", "kausmedia": "Delta Sagittarii", "kausaustralis": "Epsilon Sagittarii", "kausborealis": "Lambda Sagittarii", "phisgr": "Phi Sagittarii", "nunki": "Sigma Sagittarii", "ascella": "Zeta Sagittarii", "tausgr": "Tau Sagittarii", "algedi": "Alpha Capricorni", "dabih": "Beta Capricorni", "psicap": "Psi Capricorni", "omgcap": "Omega Capricorni", "nashira": "Gamma Capricorni", "denebalgedi": "Delta Capricorni", "sadalsuud": "Beta Aquarii", "sadalmelik": "Alpha Aquarii", "sadachbia": "Gamma Aquarii", "zetaqr": "Zeta Aquarii", "lamaqr": "Lambda Aquarii", "skat": "Delta Aquarii", "gampsc": "Gamma Piscium", "iotpsc": "Iota Piscium", "omgpsc": "Omega Piscium", "alrescha": "Alpha Piscium", "etapsc": "Eta Piscium", "markab": "Alpha Pegasi", "scheat": "Beta Pegasi", "algenib": "Gamma Pegasi", "enif": "Epsilon Pegasi", "baham": "Theta Pegasi", "homam": "Zeta Pegasi", "matar": "Eta Pegasi", "alpheratz": "Alpha Andromedae", "deland": "Delta Andromedae", "mirach": "Beta Andromedae", "almach": "Gamma Andromedae", "deneb": "Alpha Cygni", "sadr": "Gamma Cygni", "albireo": "Beta Cygni", "delcyg": "Delta Cygni", "epscyg": "Epsilon Cygni", "vega": "Alpha Lyrae", "epslyr": "Epsilon Lyrae", "sheliak": "Beta Lyrae", "sulafat": "Gamma Lyrae", "altair": "Alpha Aquilae", "tarazed": "Gamma Aquilae", "alshain": "Beta Aquilae", "zetaql": "Zeta Aquilae", "theaql": "Theta Aquilae", "arcturus": "Alpha Bootis", "muphrid": "Eta Bootis", "izar": "Epsilon Bootis", "nekkar": "Beta Bootis", "seginus": "Gamma Bootis", "sirius": "Alpha Canis Majoris", "mirzam": "Beta Canis Majoris", "wezen": "Delta Canis Majoris", "adhara": "Epsilon Canis Majoris", "aludra": "Eta Canis Majoris", "procyon": "Alpha Canis Minoris", "gomeisa": "Beta Canis Minoris", "canopus": "Alpha Carinae", "fomalhaut": "Alpha Piscis Austrini", "alphard": "Alpha Hydrae", "hamal": "Alpha Arietis", "sheratan": "Beta Arietis", "diphda": "Beta Ceti", "menkar": "Alpha Ceti", "mirfak": "Alpha Persei", "algol": "Beta Persei", "gamper": "Gamma Persei", "atik": "Zeta Persei", "rasalhague": "Alpha Ophiuchi", "sabik": "Eta Ophiuchi", "cebalrai": "Beta Ophiuchi", "unukalhai": "Alpha Serpentis", "alphecca": "Alpha Coronae Borealis", "kornephoros": "Beta Herculis", "rasalgethi": "Alpha Herculis", "eltanin": "Gamma Draconis", "rastaban": "Beta Draconis", "thuban": "Alpha Draconis", "alderamin": "Alpha Cephei", "alfirk": "Beta Cephei", "errai": "Gamma Cephei", "zubeneschamali": "Beta Librae", "zubenelgenubi": "Alpha Librae", "altarf": "Beta Cancri", "cursa": "Beta Eridani", "zaurak": "Gamma Eridani", "alnair": "Alpha Gruis", "ankaa": "Alpha Phoenicis", "corcaroli": "Alpha Canum Venaticorum"};
+</script>
+<script>
+"use strict";
+/* ============================================================
+   Astronomy calculation utilities
+   ============================================================ */
+var RAD = Math.PI/180, DEG = 180/Math.PI;
+function rad(d){ return d*RAD; }
+function norm360(d){ d = d % 360; return d < 0 ? d + 360 : d; }
+function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+function pad2(n){ return (n<10?"0":"")+n; }
+function julian(date){ return date.getTime()/86400000 + 2440580.5; }
+function gmst(date){
+  var jd = julian(date), T = (jd - 2451545.0)/36525;
+  return norm360(280.46061837 + 360.98564736629*(jd-2451545.0) + 0.000387933*T*T - T*T*T/38710000);
+}
+function altAzFromRaDec(raHours, decDeg, lstDeg, latDeg){
+  var H = rad(norm360(lstDeg - raHours*15 + 180) - 180);
+  var dec = rad(decDeg), lat = rad(latDeg);
+  var sinAlt = Math.sin(dec)*Math.sin(lat) + Math.cos(dec)*Math.cos(lat)*Math.cos(H);
+  var alt = Math.asin(clamp(sinAlt,-1,1));
+  var az = Math.atan2(Math.sin(H), Math.cos(H)*Math.sin(lat) - Math.tan(dec)*Math.cos(lat)) + Math.PI;
+  return { alt: alt*DEG, az: norm360(az*DEG) };
+}
+function dirFromAltAz(altDeg, azDeg){
+  var a = rad(altDeg), z = rad(azDeg);
+  return [Math.cos(a)*Math.sin(z), Math.cos(a)*Math.cos(z), Math.sin(a)];
+}
+function dot(a,b){ return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]; }
+function cross(a,b){ return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]; }
+function vlen(a){ return Math.sqrt(dot(a,a)); }
+function azName(az){
+  var names = ["N","NE","E","SE","S","SW","W","NW"];
+  return names[Math.round(norm360(az)/45)%8];
+}
+/* Sun position (low precision) */
+function sunRaDec(date){
+  var n = julian(date) - 2451545.0;
+  var L = norm360(280.460 + 0.9856474*n);
+  var g = rad(norm360(357.528 + 0.9856003*n));
+  var lam = rad(L + 1.915*Math.sin(g) + 0.020*Math.sin(2*g));
+  var eps = rad(23.439 - 0.0000004*n);
+  var ra = Math.atan2(Math.cos(eps)*Math.sin(lam), Math.cos(lam));
+  var dec = Math.asin(Math.sin(eps)*Math.sin(lam));
+  return { ra: norm360(ra*DEG)/15, dec: dec*DEG, lon: lam*DEG };
+}
+/* Moon position and phase (approximation with main terms only) */
+function moonRaDec(date){
+  var T = (julian(date) - 2451545.0)/36525;
+  var Lp = norm360(218.316 + 481267.8813*T);
+  var M  = rad(norm360(357.529 + 35999.0503*T));
+  var Mp = rad(norm360(134.963 + 477198.8676*T));
+  var D  = rad(norm360(297.850 + 445267.1115*T));
+  var F  = rad(norm360(93.272 + 483202.0175*T));
+  var lon = Lp + 6.289*Math.sin(Mp) + 1.274*Math.sin(2*D - Mp) + 0.658*Math.sin(2*D)
+          + 0.214*Math.sin(2*Mp) - 0.186*Math.sin(M) - 0.114*Math.sin(2*F);
+  var latE = 5.128*Math.sin(F) + 0.281*Math.sin(Mp + F) + 0.278*Math.sin(Mp - F) + 0.173*Math.sin(2*D - F);
+  var lam = rad(lon), bet = rad(latE), eps = rad(23.4393);
+  var x = Math.cos(lam)*Math.cos(bet);
+  var y = Math.cos(eps)*Math.sin(lam)*Math.cos(bet) - Math.sin(eps)*Math.sin(bet);
+  var z = Math.sin(eps)*Math.sin(lam)*Math.cos(bet) + Math.cos(eps)*Math.sin(bet);
+  var ra = Math.atan2(y, x), dec = Math.asin(clamp(z,-1,1));
+  var sun = sunRaDec(date);
+  var elong = norm360(lon - sun.lon);
+  var k = (1 - Math.cos(rad(elong)))/2; /* elong=0 new moon, 180 full moon */
+  return { ra: norm360(ra*DEG)/15, dec: dec*DEG, illum: k, waxing: elong < 180, elong: elong };
+}
+/* Planet positions (solving Kepler's equation) */
+function helioXYZ(el, T){
+  var a = el.a[0] + el.a[1]*T, e = el.e[0] + el.e[1]*T;
+  var I = rad(el.I[0] + el.I[1]*T), L = norm360(el.L[0] + el.L[1]*T);
+  var lp = el.lp[0] + el.lp[1]*T, om = el.om[0] + el.om[1]*T;
+  var M = rad(norm360(L - lp)), w = rad(lp - om), Om = rad(om);
+  var E = M + e*Math.sin(M);
+  for(var i=0;i<6;i++){ E = E - (E - e*Math.sin(E) - M)/(1 - e*Math.cos(E)); }
+  var xp = a*(Math.cos(E) - e), yp = a*Math.sqrt(1-e*e)*Math.sin(E);
+  var r = Math.sqrt(xp*xp + yp*yp), v = Math.atan2(yp, xp);
+  var cw = Math.cos(w+v), sw = Math.sin(w+v);
+  return [
+    r*(Math.cos(Om)*cw - Math.sin(Om)*sw*Math.cos(I)),
+    r*(Math.sin(Om)*cw + Math.cos(Om)*sw*Math.cos(I)),
+    r*(sw*Math.sin(I))
+  ];
+}
+function planetRaDec(pl, date){
+  var T = (julian(date) - 2451545.0)/36525;
+  var p = helioXYZ(pl, T), e = helioXYZ(EARTH_EL, T);
+  var x = p[0]-e[0], y = p[1]-e[1], z = p[2]-e[2];
+  var eps = rad(23.4393);
+  var xe = x, ye = y*Math.cos(eps) - z*Math.sin(eps), ze = y*Math.sin(eps) + z*Math.cos(eps);
+  var ra = Math.atan2(ye, xe), dec = Math.asin(clamp(ze/Math.sqrt(xe*xe+ye*ye+ze*ze),-1,1));
+  return { ra: norm360(ra*DEG)/15, dec: dec*DEG };
+}
+
+/* ============================================================
+   Building the star data
+   ============================================================ */
+var COLOR_MAP = { w:"#eef3ff", b:"#bcd6ff", y:"#ffedb8", o:"#ffc38f", r:"#ff9d7e" };
+var STARS = [], starByKey = {}, conStars = {};
+STAR_DEFS.forEach(function(d){
+  var s = { con:d[0], key:d[1], name:d[2], ra:d[3], dec:d[4], mag:d[5], color:COLOR_MAP[d[6]]||"#eef3ff", alt:0, az:0, p:null };
+  STARS.push(s); starByKey[s.key] = s;
+  if(!conStars[s.con]) conStars[s.con] = [];
+  conStars[s.con].push(s);
+});
+/* Prepare star unit vectors (equatorial) and build faint stars, Messier objects, Milky Way */
+STARS.forEach(function(s){
+  var rar = rad(s.ra*15), decr = rad(s.dec);
+  s.vec = [Math.cos(decr)*Math.cos(rar), Math.cos(decr)*Math.sin(rar), Math.sin(decr)];
+});
+var FAINT_COLORS = ["#a9c2ff","#c3d4ff","#eef3ff","#fdf3d0","#ffe9a8","#ffc98f","#ffab8a"];
+var FAINT = [];
+(function(){
+  var B36 = "0123456789abcdefghijklmnopqrstuvwxyz";
+  function v(str){ var n = 0; for(var j=0;j<str.length;j++) n = n*36 + B36.indexOf(str[j]); return n; }
+  for(var k=0;k+9<=FAINT_PACKED.length;k+=9){
+    var raD = v(FAINT_PACKED.substr(k,3))/100, decD = v(FAINT_PACKED.substr(k+3,3))/100 - 90;
+    var rar = rad(raD), decr = rad(decD);
+    FAINT.push({ mag: v(FAINT_PACKED.substr(k+6,2))/10 - 2, color: FAINT_COLORS[parseInt(FAINT_PACKED.charAt(k+8),10)] || "#eef3ff",
+      vec: [Math.cos(decr)*Math.cos(rar), Math.cos(decr)*Math.sin(rar), Math.sin(decr)], alt: 0, p: null });
+  }
+})();
+var MOBJS = MESSIER.map(function(m){
+  var rar = rad(m[1]*15), decr = rad(m[2]);
+  return { num:m[0], ra:m[1], dec:m[2], mag:m[3], type:m[4], name:m[5],
+    vec:[Math.cos(decr)*Math.cos(rar), Math.cos(decr)*Math.sin(rar), Math.sin(decr)], alt:0, az:0, p:null };
+});
+/* Galactic coordinates -> equatorial coordinates (J2000) */
+function galToRaDec(lDeg, bDeg){
+  var decP = rad(27.1284), raP = rad(192.8595), lO = rad(122.932);
+  var ll = rad(lDeg), bb = rad(bDeg);
+  var sd = Math.sin(decP)*Math.sin(bb) + Math.cos(decP)*Math.cos(bb)*Math.cos(lO - ll);
+  var dec = Math.asin(clamp(sd,-1,1));
+  var ra = raP + Math.atan2(Math.cos(bb)*Math.sin(lO - ll), Math.cos(decP)*Math.sin(bb) - Math.sin(decP)*Math.cos(bb)*Math.cos(lO - ll));
+  return { ra: norm360(ra*DEG), dec: dec*DEG };
+}
+var MWPTS = [];
+(function(){
+  for(var l=0;l<360;l+=3){
+    var core = Math.pow(Math.max(0, Math.cos(rad(l))), 2);
+    var cyg = 0.55*Math.exp(-Math.pow((l-80)/28, 2));
+    var base = 0.34 + 0.85*core + 0.38*cyg;
+    [-6, 0, 6].forEach(function(b){
+      var gd = galToRaDec(l, b), rar = rad(gd.ra), decr = rad(gd.dec);
+      MWPTS.push({ vec:[Math.cos(decr)*Math.cos(rar), Math.cos(decr)*Math.sin(rar), Math.sin(decr)],
+        r: b === 0 ? 8.5 : 7.5, a: (b === 0 ? base : base*0.62), alt:0, p:null });
+    });
+    var g0 = galToRaDec(l, 0), r0 = rad(g0.ra), d0 = rad(g0.dec);
+    MWPTS.push({ vec:[Math.cos(d0)*Math.cos(r0), Math.cos(d0)*Math.sin(r0), Math.sin(d0)], r: 4.2, a: base*0.85, alt:0, p:null });
+  }
+})();
+/* Blur sprite (shared by the Milky Way and star halos) */
+var blobSprite = (function(){
+  var c = document.createElement("canvas"); c.width = c.height = 128;
+  var g = c.getContext("2d");
+  var gr = g.createRadialGradient(64,64,2,64,64,64);
+  gr.addColorStop(0, "rgba(196,212,255,0.60)"); gr.addColorStop(0.45, "rgba(168,188,244,0.20)"); gr.addColorStop(1, "rgba(150,170,235,0)");
+  g.fillStyle = gr; g.fillRect(0,0,128,128);
+  return c;
+})();
+function conAnchor(conId){
+  var arr = conStars[conId]; if(!arr) return null;
+  var best = arr[0];
+  for(var i=1;i<arr.length;i++) if(arr[i].mag < best.mag) best = arr[i];
+  return best;
+}
+var conCenterCache = {};
+function conCenterRaDec(conId){
+  if(conCenterCache[conId]) return conCenterCache[conId];
+  var arr = conStars[conId]; if(!arr) return null;
+  var x=0,y=0,z=0;
+  arr.forEach(function(s){
+    var ra = rad(s.ra*15), dec = rad(s.dec);
+    x += Math.cos(dec)*Math.cos(ra); y += Math.cos(dec)*Math.sin(ra); z += Math.sin(dec);
+  });
+  var ra = Math.atan2(y,x), dec = Math.asin(clamp(z/Math.sqrt(x*x+y*y+z*z),-1,1));
+  var res = { ra: norm360(ra*DEG)/15, dec: dec*DEG };
+  conCenterCache[conId] = res;
+  return res;
+}
+
+/* ============================================================
+   State
+   ============================================================ */
+var DEFAULT_LAT = 35.43, DEFAULT_LON = 139.95; /* Sodegaura City, Chiba, Japan */
+var state = {
+  lat: DEFAULT_LAT, lon: DEFAULT_LON, locName: "Sodegaura City (default)",
+  live: true, offsetMin: 0, playing: false,
+  fov: 60, corr: 0, magLimit: 5.0,
+  show: { lines:true, conNames:true, starNames:true, planets:true, ecliptic:true, milkyway:true, messier:true, belowHorizon:true },
+  guide: null, /* {kind:'con'|'star'|'body'|'dso', id} */
+  markMode: false, /* Marking: no list or guidance; explore freely and mark */
+  marks: [] /* Arrow markers for found stars [{kind, id, name}] (kept only while this page is open) */
+};
+var view = { az: 180, alt: 32 };
+var viewT = { az: 180, alt: 32 }; /* Input target: view eases toward this each frame, so drags, pad steps and keys glide instead of jumping */
+var fovAnim = state.fov; /* Animated field of view (eases toward state.fov so zoom glides) */
+var inertia = null; /* Flick inertia {vAz, vAlt} in deg/sec, applied to viewT after a drag ends */
+function azDelta(a, b){ var d = (a - b) % 360; if(d > 180) d -= 360; if(d < -180) d += 360; return d; }
+var padIdxShown = -1;
+function easeView(dt){
+  if(inertia && !drag){
+    viewT.az = norm360(viewT.az + inertia.vAz * dt);
+    viewT.alt = clamp(viewT.alt + inertia.vAlt * dt, -85, 88);
+    var dec = Math.exp(-dt * 2.6);
+    inertia.vAz *= dec; inertia.vAlt *= dec;
+    if(Math.abs(inertia.vAz) < 5 && Math.abs(inertia.vAlt) < 5) inertia = null;
+  }
+  var k = 1 - Math.exp(-dt * 16); /* Frame-rate independent exponential smoothing */
+  view.az = norm360(view.az + azDelta(viewT.az, view.az) * k);
+  view.alt += (viewT.alt - view.alt) * k;
+  if(Math.abs(azDelta(viewT.az, view.az)) < 0.02) view.az = viewT.az;
+  if(Math.abs(viewT.alt - view.alt) < 0.02) view.alt = viewT.alt;
+  fovAnim += (state.fov - fovAnim) * (1 - Math.exp(-dt * 10));
+  if(Math.abs(state.fov - fovAnim) < 0.05) fovAnim = state.fov;
+  var pi = Math.round(norm360(view.az)/45) % 8;
+  if(pi !== padIdxShown){ padIdxShown = pi; refreshPadCenter(); }
+} /* Center direction in manual mode */
+var sensor = { on:false, ok:false, fwd:null, up:null };
+var selected = null;
+
+/* ============================================================
+   Canvas and projection
+   ============================================================ */
+var canvas = document.getElementById("sky");
+var ctx = canvas.getContext("2d");
+var W = 0, H = 0, focal = 100, skyGrad = null;
+function resize(){
+  var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = Math.round(W*dpr); canvas.height = Math.round(H*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  skyGrad = ctx.createLinearGradient(0,0,0,H);
+  skyGrad.addColorStop(0, "#050a1c");
+  skyGrad.addColorStop(0.55, "#081230");
+  skyGrad.addColorStop(1, "#04060f");
+}
+window.addEventListener("resize", resize);
+function getBasis(){
+  var f, upRef;
+  if(sensor.on && sensor.ok && sensor.fwd){ f = sensor.fwd; upRef = sensor.up; }
+  else { f = dirFromAltAz(view.alt, view.az); upRef = [0,0,1]; }
+  var r = cross(f, upRef);
+  var rl = vlen(r);
+  r = rl < 1e-4 ? [1,0,0] : [r[0]/rl, r[1]/rl, r[2]/rl];
+  var u = cross(r, f);
+  return { f:f, r:r, u:u };
+}
+function project(p, basis){
+  var cz = dot(p, basis.f);
+  var cx = dot(p, basis.r), cy = dot(p, basis.u);
+  var inv = 1/Math.max(cz, 0.02);
+  return { x: W/2 + cx*inv*focal, y: H/2 - cy*inv*focal, cz: cz, cx: cx, cy: cy };
+}
+function onScreen(pr, m){
+  return pr.cz > 0.05 && pr.x > -m && pr.x < W+m && pr.y > -m && pr.y < H+m;
+}
+
+/* ============================================================
+   Drawing
+   ============================================================ */
+var pickList = [];
+var bodiesCache = [];
+function effDate(){
+  if(state.live) return new Date();
+  return new Date(Date.now() + state.offsetMin*60000);
+}
+function computeBodies(date, lst){
+  var out = [];
+  var sun = sunRaDec(date);
+  var sa = altAzFromRaDec(sun.ra, sun.dec, lst, state.lat);
+  out.push({ id:"sun", kind:"sun", name:"Sun", ra:sun.ra, dec:sun.dec, alt:sa.alt, az:sa.az, mag:-26.7 });
+  var mo = moonRaDec(date);
+  var ma = altAzFromRaDec(mo.ra, mo.dec, lst, state.lat);
+  out.push({ id:"moon", kind:"moon", name:"Moon", ra:mo.ra, dec:mo.dec, alt:ma.alt, az:ma.az, illum:mo.illum, waxing:mo.waxing });
+  PLANETS.forEach(function(pl){
+    var pr = planetRaDec(pl, date);
+    var pa = altAzFromRaDec(pr.ra, pr.dec, lst, state.lat);
+    out.push({ id:pl.id, kind:"planet", name:pl.name, ra:pr.ra, dec:pr.dec, alt:pa.alt, az:pa.az, mag:pl.mag, color:pl.color });
+  });
+  return out;
+}
+function drawMoonShape(x, y, r, k, waxing){
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2);
+  ctx.fillStyle = "#26304a"; ctx.fill();
+  ctx.strokeStyle = "rgba(160,180,220,0.6)"; ctx.lineWidth = 1; ctx.stroke();
+  var c = 2*k - 1, rx = Math.abs(c)*r;
+  ctx.beginPath();
+  if(waxing){
+    ctx.arc(x, y, r, -Math.PI/2, Math.PI/2, false);
+    if(c >= 0) ctx.ellipse(x, y, rx, r, 0, Math.PI/2, Math.PI*1.5, false);
+    else ctx.ellipse(x, y, rx, r, 0, Math.PI/2, -Math.PI/2, true);
+  } else {
+    ctx.arc(x, y, r, Math.PI/2, Math.PI*1.5, false);
+    if(c >= 0) ctx.ellipse(x, y, rx, r, 0, -Math.PI/2, Math.PI/2, false);
+    else ctx.ellipse(x, y, rx, r, 0, -Math.PI/2, Math.PI/2, true);
+  }
+  ctx.closePath();
+  ctx.fillStyle = "#f5f1e2"; ctx.fill();
+}
+var CARDINALS = ["N","NE","E","SE","S","SW","W","NW"];
+function draw(nowMs){
+  var date = effDate();
+  var lst = gmst(date) + state.lon;
+  var basis = getBasis();
+  focal = (H/2) / Math.tan(rad(fovAnim)/2);
+  pickList = [];
+
+  /* Star positions (fast computation by rotating unit vectors) */
+  var i, s, pr;
+  var sinT = Math.sin(rad(lst)), cosT = Math.cos(rad(lst));
+  var sinPhi = Math.sin(rad(state.lat)), cosPhi = Math.cos(rad(state.lat));
+  function rotH(v){
+    var m = cosT*v[0] + sinT*v[1];
+    return [ -sinT*v[0] + cosT*v[1], cosPhi*v[2] - sinPhi*m, cosPhi*m + sinPhi*v[2] ];
+  }
+  for(i=0;i<STARS.length;i++){
+    s = STARS[i];
+    var hv = rotH(s.vec);
+    s.alt = Math.asin(clamp(hv[2],-1,1))*DEG; s.az = norm360(Math.atan2(hv[0], hv[1])*DEG);
+    s.p = project(hv, basis);
+  }
+  var needFaintAlt = !state.show.belowHorizon; /* Faint-star altitude is only read by the below-horizon filter */
+  for(i=0;i<FAINT.length;i++){ var fhv = rotH(FAINT[i].vec); if(needFaintAlt) FAINT[i].alt = Math.asin(clamp(fhv[2],-1,1))*DEG; FAINT[i].p = project(fhv, basis); }
+  for(i=0;i<MOBJS.length;i++){ var mhv = rotH(MOBJS[i].vec); MOBJS[i].alt = Math.asin(clamp(mhv[2],-1,1))*DEG; MOBJS[i].az = norm360(Math.atan2(mhv[0], mhv[1])*DEG); MOBJS[i].p = project(mhv, basis); }
+  for(i=0;i<MWPTS.length;i++){ var whv = rotH(MWPTS[i].vec); MWPTS[i].alt = Math.asin(clamp(whv[2],-1,1))*DEG; MWPTS[i].p = project(whv, basis); }
+  bodiesCache = computeBodies(date, lst);
+  bodiesCache.forEach(function(b){ b.p = project(dirFromAltAz(b.alt, b.az), basis); });
+
+  /* Background */
+  ctx.fillStyle = skyGrad; ctx.fillRect(0,0,W,H);
+
+  /* Ecliptic (the Sun's path, dashed) */
+  if(state.show.ecliptic){
+    var epsE = rad(23.4393);
+    ctx.strokeStyle = "rgba(232,178,76,0.65)"; ctx.lineWidth = 2;
+    ctx.setLineDash([11, 9]);
+    ctx.beginPath();
+    var eStarted = false, eLabelDone = false;
+    for(var lamD = 0; lamD <= 360; lamD += 2){
+      var lam = rad(lamD);
+      var raE = Math.atan2(Math.cos(epsE)*Math.sin(lam), Math.cos(lam));
+      var decE = Math.asin(Math.sin(epsE)*Math.sin(lam));
+      var ea = altAzFromRaDec(norm360(raE*DEG)/15, decE*DEG, lst, state.lat);
+      var ep = project(dirFromAltAz(ea.alt, ea.az), basis);
+      if(ep.cz > 0.05 && ep.x > -120 && ep.x < W+120 && ep.y > -120 && ep.y < H+120){
+        if(!eStarted){ ctx.moveTo(ep.x, ep.y); eStarted = true; } else ctx.lineTo(ep.x, ep.y);
+        if(!eLabelDone && ea.alt > 3 && ep.x > 50 && ep.x < W-50 && ep.y > 60 && ep.y < H-220){
+          eLabelDone = true;
+          ctx.save(); ctx.setLineDash([]);
+          ctx.font = "700 12px sans-serif"; ctx.fillStyle = "rgba(240,196,100,0.9)";
+          ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+          ctx.fillText("Ecliptic", ep.x + 6, ep.y - 5);
+          ctx.restore();
+        }
+      } else eStarted = false;
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  /* Milky Way (draw the galactic plane band with blur) */
+  if(state.show.milkyway){
+    for(i=0;i<MWPTS.length;i++){
+      var wp = MWPTS[i];
+      if(!wp.p || wp.p.cz <= 0.05) continue;
+      if(!state.show.belowHorizon && wp.alt < -9) continue;
+      if(wp.p.x < -160 || wp.p.x > W+160 || wp.p.y < -160 || wp.p.y > H+160) continue;
+      var wr = Math.tan(rad(wp.r))*focal;
+      var mwFade = state.show.belowHorizon && wp.alt < 0 ? 0.55 : clamp((wp.alt + 7)/11, 0, 1);
+      ctx.globalAlpha = clamp(wp.a * mwFade, 0, 0.62);
+      ctx.drawImage(blobSprite, wp.p.x - wr, wp.p.y - wr, wr*2, wr*2);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /* Faint stars (catalog, up to the magnitude limit) */
+  for(i=0;i<FAINT.length;i++){
+    var fs2 = FAINT[i];
+    if(fs2.mag > state.magLimit || (!state.show.belowHorizon && fs2.alt < -1) || !fs2.p || !onScreen(fs2.p, 8)) continue;
+    var fr2 = fs2.mag <= 4.2 ? 1.7 : (fs2.mag <= 5.0 ? 1.3 : 1.0);
+    ctx.globalAlpha = clamp(1.25 - 0.16*fs2.mag, 0.3, 0.95);
+    ctx.fillStyle = fs2.color;
+    ctx.beginPath(); ctx.arc(fs2.p.x, fs2.p.y, fr2, 0, Math.PI*2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  /* Constellation lines */
+  if(state.show.lines){
+    ctx.strokeStyle = "rgba(110,160,255,0.45)"; ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    for(var cid in LINES){
+      LINES[cid].forEach(function(pair){
+        var a = starByKey[pair[0]], b = starByKey[pair[1]];
+        if(!a || !b) return;
+        if(a.p.cz > 0.05 && b.p.cz > 0.05 && onScreen(a.p, 80) && onScreen(b.p, 80)){
+          ctx.moveTo(a.p.x, a.p.y); ctx.lineTo(b.p.x, b.p.y);
+        }
+      });
+    }
+    ctx.stroke();
+  }
+
+  /* Stars */
+  for(i=0;i<STARS.length;i++){
+    s = STARS[i];
+    if(!onScreen(s.p, 30)) continue;
+    var r = Math.max(1.0, 3.7 - 0.78*s.mag);
+    var alpha = clamp(1.15 - 0.13*s.mag, 0.35, 1);
+    if(s.mag < 1.2){
+      var hr = r*7.5;
+      ctx.globalAlpha = 0.55;
+      ctx.drawImage(blobSprite, s.p.x - hr, s.p.y - hr, hr*2, hr*2);
+      ctx.globalAlpha = 1;
+      if(s.mag <= 0.5){
+        ctx.strokeStyle = "rgba(210,228,255,0.38)"; ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(s.p.x - r*6, s.p.y); ctx.lineTo(s.p.x + r*6, s.p.y);
+        ctx.moveTo(s.p.x, s.p.y - r*6); ctx.lineTo(s.p.x, s.p.y + r*6);
+        ctx.stroke();
+      }
+    }
+    ctx.beginPath(); ctx.arc(s.p.x, s.p.y, r, 0, Math.PI*2);
+    ctx.globalAlpha = alpha; ctx.fillStyle = s.color; ctx.fill(); ctx.globalAlpha = 1;
+    if(state.show.belowHorizon || s.alt > -1) pickList.push({ x:s.p.x, y:s.p.y, r:Math.max(16, r+9), type:"star", star:s });
+    if(state.show.starNames && s.name && s.mag <= 2.05){
+      ctx.font = "12px sans-serif"; ctx.fillStyle = "rgba(200,218,250,0.85)";
+      ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+      ctx.fillText(s.name, s.p.x + r + 4, s.p.y - 2);
+      if(BAYER[s.key] && s.mag <= 1.3){
+        ctx.font = "10px sans-serif"; ctx.fillStyle = "rgba(158,182,224,0.75)";
+        ctx.fillText(BAYER[s.key], s.p.x + r + 4, s.p.y + 13);
+        ctx.font = "12px sans-serif"; ctx.fillStyle = "rgba(200,218,250,0.85)";
+      }
+    }
+  }
+
+  /* Darken below the horizon */
+  var centerAz = (sensor.on && sensor.ok && sensor.fwd) ? norm360(Math.atan2(sensor.fwd[0], sensor.fwd[1])*DEG) : view.az;
+  ctx.beginPath();
+  var started = false, lx = 0, ly = 0;
+  for(var daz = -115; daz <= 115; daz += 2.5){
+    var hp = project(dirFromAltAz(0, centerAz + daz), basis);
+    var px = hp.x, py = hp.y;
+    if(hp.cz <= 0.02){ py = H + 200; px = clamp(px, -300, W+300); }
+    py = clamp(py, -400, H+400);
+    if(!started){ ctx.moveTo(px, py); started = true; } else ctx.lineTo(px, py);
+    lx = px; ly = py;
+  }
+  ctx.lineTo(lx, H+50); ctx.lineTo(-300, H+50); ctx.closePath();
+  ctx.fillStyle = state.show.belowHorizon ? "rgba(18,16,11,0.34)" : "rgba(3,5,10,0.88)"; ctx.fill();
+  /* Horizon line */
+  ctx.beginPath(); started = false;
+  for(daz = -115; daz <= 115; daz += 2.5){
+    var hp2 = project(dirFromAltAz(0, centerAz + daz), basis);
+    if(hp2.cz <= 0.05) { started = false; continue; }
+    if(!started){ ctx.moveTo(hp2.x, hp2.y); started = true; } else ctx.lineTo(hp2.x, hp2.y);
+  }
+  ctx.strokeStyle = state.show.belowHorizon ? "rgba(170,200,245,0.85)" : "rgba(140,175,230,0.55)"; ctx.lineWidth = 1.4; ctx.stroke();
+
+  /* Direction markers */
+  ctx.font = "700 16px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "top";
+  for(i=0;i<8;i++){
+    var cp = project(dirFromAltAz(0, i*45), basis);
+    if(cp.cz > 0.05 && cp.x > 16 && cp.x < W-16 && cp.y > -10 && cp.y < H-24){
+      ctx.fillStyle = (i===0) ? "#ff9d9d" : "#dfe9ff";
+      ctx.fillText(CARDINALS[i], cp.x, cp.y + 7);
+    }
+  }
+
+  /* Horizon labels (so the lower side is clear) */
+  if(state.show.belowHorizon){
+    ctx.font = "700 11px sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "top";
+    for(var hi=0; hi<8; hi++){
+      var hp3 = project(dirFromAltAz(0, hi*45), basis);
+      if(hp3.cz > 0.05 && hp3.x > 20 && hp3.x < W-90 && hp3.y > 56 && hp3.y < H-90){
+        ctx.fillStyle = "rgba(170,200,245,0.75)";
+        ctx.fillText("Horizon", hp3.x + 6, hp3.y + 22);
+        ctx.fillStyle = "rgba(210,190,150,0.65)";
+        ctx.fillText("Below the horizon", hp3.x + 6, hp3.y + 36);
+        break;
+      }
+    }
+  }
+
+  /* Messier objects (diamond markers) */
+  if(state.show.messier){
+    ctx.font = "10px sans-serif";
+    for(i=0;i<MOBJS.length;i++){
+      var mo3 = MOBJS[i];
+      if((!state.show.belowHorizon && mo3.alt < 0) || !mo3.p || !onScreen(mo3.p, 24)) continue;
+      var mx = mo3.p.x, my = mo3.p.y, ms = 5.5;
+      ctx.beginPath(); ctx.moveTo(mx, my - ms); ctx.lineTo(mx + ms, my); ctx.lineTo(mx, my + ms); ctx.lineTo(mx - ms, my); ctx.closePath();
+      ctx.strokeStyle = "rgba(200,215,245,0.8)"; ctx.lineWidth = 1.1; ctx.stroke();
+      if(state.fov <= 85 || mo3.mag <= 7.5){
+        ctx.fillStyle = "rgba(185,205,240,0.85)"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+        ctx.fillText("M" + mo3.num, mx + ms + 3, my);
+      }
+      if(state.show.belowHorizon || mo3.alt > -1) pickList.push({ x:mx, y:my, r:16, type:"messier", dso:mo3 });
+    }
+  }
+
+  /* Sun, Moon, planets */
+  if(state.show.planets){
+    bodiesCache.forEach(function(b){
+      if(!b.p || !onScreen(b.p, 40)) return;
+      if(!state.show.belowHorizon && b.alt < -0.5) return;
+      if(b.kind === "sun"){
+        var g = ctx.createRadialGradient(b.p.x, b.p.y, 2, b.p.x, b.p.y, 36);
+        g.addColorStop(0, "rgba(255,236,170,0.95)"); g.addColorStop(0.35, "rgba(255,205,80,0.5)"); g.addColorStop(1, "rgba(255,190,60,0)");
+        ctx.beginPath(); ctx.arc(b.p.x, b.p.y, 36, 0, Math.PI*2); ctx.fillStyle = g; ctx.fill();
+        ctx.beginPath(); ctx.arc(b.p.x, b.p.y, 12, 0, Math.PI*2); ctx.fillStyle = "#ffe98a"; ctx.fill();
+        ctx.font = "700 13px sans-serif"; ctx.fillStyle = "#ffe98a"; ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+        ctx.fillText("Sun", b.p.x + 16, b.p.y - 4);
+      } else if(b.kind === "moon"){
+        drawMoonShape(b.p.x, b.p.y, 12, b.illum, b.waxing);
+        ctx.font = "700 13px sans-serif"; ctx.fillStyle = "#eef1ff"; ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+        ctx.fillText("Moon", b.p.x + 16, b.p.y - 4);
+      } else {
+        var pr2 = b.id === "venus" ? 5 : (b.id === "jupiter" ? 4.6 : 3.6);
+        ctx.beginPath(); ctx.arc(b.p.x, b.p.y, pr2*2.4, 0, Math.PI*2); ctx.fillStyle = "rgba(255,240,200,0.12)"; ctx.fill();
+        ctx.beginPath(); ctx.arc(b.p.x, b.p.y, pr2, 0, Math.PI*2); ctx.fillStyle = b.color; ctx.fill();
+        if(b.id === "saturn"){
+          ctx.beginPath(); ctx.ellipse(b.p.x, b.p.y, pr2*2.1, pr2*0.8, -0.35, 0, Math.PI*2);
+          ctx.strokeStyle = "rgba(242,223,167,0.8)"; ctx.lineWidth = 1.3; ctx.stroke();
+        }
+        ctx.font = "12px sans-serif"; ctx.fillStyle = "rgba(255,240,205,0.9)"; ctx.textAlign = "left"; ctx.textBaseline = "bottom";
+        ctx.fillText(b.name, b.p.x + pr2 + 5, b.p.y - 2);
+      }
+      pickList.push({ x:b.p.x, y:b.p.y, r:24, type:"body", body:b });
+    });
+  }
+
+  /* Constellation names */
+  if(state.show.conNames){
+    ctx.font = "700 15px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    for(var cid2 in conStars){
+      if(!LINES[cid2]) continue;
+      var cen = conCenterRaDec(cid2); if(!cen) continue;
+      var ca = altAzFromRaDec(cen.ra, cen.dec, lst, state.lat);
+      if(!state.show.belowHorizon && ca.alt < 2) continue;
+      var cpr = project(dirFromAltAz(ca.alt, ca.az), basis);
+      if(!onScreen(cpr, 20)) continue;
+      ctx.fillStyle = "rgba(150,185,245,0.8)";
+      ctx.fillText(CONS[cid2], cpr.x, cpr.y);
+    }
+  }
+
+  /* Outline the selected object */
+  if(selected && selected.p && onScreen(selected.p, 10)){
+    ctx.beginPath(); ctx.arc(selected.p.x, selected.p.y, 20, 0, Math.PI*2);
+    ctx.strokeStyle = "#f5c542"; ctx.lineWidth = 2; ctx.stroke();
+  }
+
+  /* Guide (Find) */
+  drawGuide(basis, nowMs);
+  drawMarks();
+
+  /* Center cross */
+  ctx.strokeStyle = "rgba(255,255,255,0.75)"; ctx.lineWidth = 1.6;
+  var cx0 = W/2, cy0 = H/2;
+  ctx.beginPath();
+  ctx.moveTo(cx0-14, cy0); ctx.lineTo(cx0-5, cy0); ctx.moveTo(cx0+5, cy0); ctx.lineTo(cx0+14, cy0);
+  ctx.moveTo(cx0, cy0-14); ctx.lineTo(cx0, cy0-5); ctx.moveTo(cx0, cy0+5); ctx.lineTo(cx0, cy0+14);
+  ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx0, cy0, 2.2, 0, Math.PI*2); ctx.fillStyle = "rgba(255,255,255,0.85)"; ctx.fill();
+
+  updateHUD(date, basis);
+}
+
+/* Return alt/az and projected position of a target (star, constellation, body, Messier object) */
+function targetPos(kind, id){
+  if(kind === "star"){ var s = starByKey[id]; return s ? { alt:s.alt, az:s.az, p:s.p, name:s.name || BAYER[s.key] || CONS[s.con] } : null; }
+  if(kind === "con"){ var a = conAnchor(id); return a ? { alt:a.alt, az:a.az, p:a.p, name:CONS[id] } : null; }
+  if(kind === "dso"){
+    for(var j=0;j<MOBJS.length;j++) if(MOBJS[j].num === parseInt(id, 10)){ var md2 = MOBJS[j]; return { alt:md2.alt, az:md2.az, p:md2.p, name:"M" + md2.num + (md2.name ? " " + md2.name : "") }; }
+    return null;
+  }
+  if(kind === "body"){
+    for(var i=0;i<bodiesCache.length;i++) if(bodiesCache[i].id === id){ var b = bodiesCache[i]; return { alt:b.alt, az:b.az, p:b.p, name:b.name }; }
+  }
+  return null;
+}
+/* Return alt/az of the guide target */
+function guideTargetPos(){
+  if(!state.guide) return null;
+  return targetPos(state.guide.kind, state.guide.id);
+}
+
+/* ============================================================
+   Marks (yellow arrows that stay on found stars)
+   ============================================================ */
+function markKey(kind, id){ return kind + ":" + id; }
+function hasMark(kind, id){
+  var k = markKey(kind, id);
+  return state.marks.some(function(m){ return markKey(m.kind, m.id) === k; });
+}
+function targetInView(t){
+  return !!(t && t.p && t.p.cz > 0.05 && t.p.x > 10 && t.p.x < W-10 && t.p.y > 10 && t.p.y < H-10);
+}
+/* Star patterns: when all their stars are marked, white lines join them and the name appears */
+var FIGURES = [
+  { name:"Summer Triangle", stars:["vega","deneb","altair"], pairs:[["vega","deneb"],["deneb","altair"],["altair","vega"]] },
+  { name:"Cassiopeia", stars:["caph","schedar","gammacas","ruchbah","segin"], pairs: LINES.Cas },
+  { name:"Orion", stars:["betelgeuse","bellatrix","alnitak","alnilam","mintaka","saiph","rigel","meissa"], pairs: LINES.Ori },
+  { name:"Big Dipper", stars:["dubhe","merak","phecda","megrez","alioth","mizar","alkaid"], pairs: LINES.UMa },
+  { name:"Winter Triangle", stars:["betelgeuse","sirius","procyon"], pairs:[["betelgeuse","sirius"],["sirius","procyon"],["procyon","betelgeuse"]] }
+];
+function figureComplete(fig){
+  return fig.stars.every(function(k){ return hasMark("star", k); });
+}
+function drawMarks(){
+  if(!state.marks.length) return;
+  /* When all stars of a pattern are marked, join them with white lines and show the name */
+  FIGURES.forEach(function(fig){
+    if(!figureComplete(fig)) return;
+    var pos = {};
+    var ok = fig.stars.every(function(k){
+      var t = targetPos("star", k);
+      if(!t || !t.p || !(t.p.cz > 0.05)) return false;
+      if(!state.show.belowHorizon && t.alt <= -1) return false;
+      pos[k] = t.p;
+      return true;
+    });
+    if(!ok) return;
+    ctx.save();
+    ctx.beginPath();
+    fig.pairs.forEach(function(pr){
+      if(pos[pr[0]] && pos[pr[1]]){ ctx.moveTo(pos[pr[0]].x, pos[pr[0]].y); ctx.lineTo(pos[pr[1]].x, pos[pr[1]].y); }
+    });
+    ctx.strokeStyle = "rgba(255,255,255,0.9)"; ctx.lineWidth = 2.2;
+    ctx.shadowColor = "rgba(255,255,255,0.55)"; ctx.shadowBlur = 6;
+    ctx.stroke();
+    var gx = 0, gy = 0;
+    fig.stars.forEach(function(k){ gx += pos[k].x; gy += pos[k].y; });
+    gx /= fig.stars.length; gy /= fig.stars.length;
+    if(gx > 40 && gx < W-40 && gy > 30 && gy < H-30){
+      ctx.font = "700 15px sans-serif"; ctx.fillStyle = "#ffffff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.shadowBlur = 8;
+      ctx.fillText(fig.name, gx, gy);
+    }
+    ctx.restore();
+  });
+  /* Each mark: a yellow downward arrow above the star + a small circle + the name */
+  state.marks.forEach(function(m){
+    var t = targetPos(m.kind, m.id);
+    if(!t || !t.p) return;
+    var p = t.p;
+    if(!(p.cz > 0.05 && p.x > -30 && p.x < W+30 && p.y > -50 && p.y < H+30)) return;
+    if(t.alt < 0 && !state.show.belowHorizon) return;
+    ctx.save();
+    if(t.alt < 0) ctx.globalAlpha = 0.55;
+    var tipY = p.y - 13, headTop = p.y - 27, shaftTop = p.y - 43;
+    ctx.fillStyle = "#f5c542";
+    ctx.fillRect(p.x - 2.5, shaftTop, 5, 16); /* shaft */
+    ctx.beginPath(); /* arrowhead */
+    ctx.moveTo(p.x - 8.5, headTop); ctx.lineTo(p.x + 8.5, headTop); ctx.lineTo(p.x, tipY);
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.arc(p.x, p.y, 9, 0, Math.PI*2); /* circle around the star */
+    ctx.strokeStyle = "#f5c542"; ctx.lineWidth = 2.2; ctx.stroke();
+    ctx.font = "700 12px sans-serif"; ctx.fillStyle = "#ffe9a8"; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+    ctx.fillText(m.name, p.x, shaftTop - 3);
+    ctx.restore();
+  });
+}
+var guideBar = document.getElementById("guideBar"), guideText = document.getElementById("guideText");
+function drawGuide(basis, nowMs){
+  var t = guideTargetPos();
+  if(!t){ guideBar.classList.remove("show"); return; }
+  var tp = dirFromAltAz(t.alt, t.az);
+  var sep = Math.acos(clamp(dot(tp, basis.f), -1, 1))*DEG;
+  var inView = t.p && t.p.cz > 0.05 && t.p.x > 10 && t.p.x < W-10 && t.p.y > 10 && t.p.y < H-10;
+  guideBar.classList.add("show");
+  if(inView){
+    if(t.alt < 0 && state.show.belowHorizon){
+      guideText.textContent = "Guiding: " + t.name + " (on screen, below the horizon)";
+      var rr2 = 26 + 5*Math.sin(nowMs/280);
+      ctx.beginPath(); ctx.arc(t.p.x, t.p.y, rr2, 0, Math.PI*2);
+      ctx.strokeStyle = "#f5c542"; ctx.lineWidth = 2.6; ctx.stroke();
+      ctx.font = "700 14px sans-serif"; ctx.fillStyle = "#f5c542"; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+      ctx.fillText(t.name, t.p.x, t.p.y - rr2 - 6);
+      return;
+    }
+    guideText.textContent = "Guiding: " + t.name + " (on screen)";
+    var rr = 26 + 5*Math.sin(nowMs/280);
+    ctx.beginPath(); ctx.arc(t.p.x, t.p.y, rr, 0, Math.PI*2);
+    ctx.strokeStyle = "#f5c542"; ctx.lineWidth = 2.6; ctx.stroke();
+    ctx.font = "700 14px sans-serif"; ctx.fillStyle = "#f5c542"; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+    ctx.fillText(t.name, t.p.x, t.p.y - rr - 6);
+    return;
+  } else if(t.alt < 0){
+    guideText.textContent = state.show.belowHorizon ? "Guiding: " + t.name + " (below the horizon — look down to see it)" : "Guiding: " + t.name + " (currently below the horizon)";
+  } else {
+    guideText.textContent = "Guiding: " + t.name + " (about " + Math.round(sep) + "° away)";
+  }
+  /* Arrow pointing off-screen */
+  var pr = t.p || project(tp, basis);
+  var dx = pr.cx, dy = pr.cy;
+  if(pr.cz < 0){ dx = -dx; dy = -dy; }
+  var ang = Math.atan2(-dy, dx); /* screen coordinates (y down) */
+  var ex = W/2 + Math.cos(ang)*(Math.min(W,H)/2 - 52);
+  var ey = H/2 + Math.sin(ang)*(Math.min(W,H)/2 - 52);
+  ex = clamp(ex, 34, W-34); ey = clamp(ey, 90, H-190);
+  ctx.save(); ctx.translate(ex, ey); ctx.rotate(ang);
+  ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-10, -11); ctx.lineTo(-10, 11); ctx.closePath();
+  ctx.fillStyle = "#f5c542"; ctx.fill();
+  ctx.restore();
+  ctx.font = "700 13px sans-serif"; ctx.fillStyle = "#f5c542"; ctx.textAlign = "center"; ctx.textBaseline = "top";
+  ctx.fillText(t.name, ex, ey + 16);
+}
+
+/* ============================================================
+   HUD
+   ============================================================ */
+var hudTime = document.getElementById("hudTime"), hudDir = document.getElementById("hudDir"), hudLoc = document.getElementById("hudLoc");
+var timeLabel = document.getElementById("timeLabel");
+var WD = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+var MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+var hudTick = 0;
+function updateHUD(date, basis){
+  if(++hudTick % 12 !== 0) return;
+  var f = basis.f;
+  var az = norm360(Math.atan2(f[0], f[1])*DEG);
+  var alt = Math.asin(clamp(f[2], -1, 1))*DEG;
+  hudTime.innerHTML = MONTHS[date.getMonth()] + " " + date.getDate() + " (" + WD[date.getDay()] + ") " +
+    pad2(date.getHours()) + ":" + pad2(date.getMinutes()) +
+    (state.live ? " <span id=\"hudLive\">● Live</span>" : " <span style=\"color:#f5c542;font-weight:700\">Time shifted</span>");
+  hudDir.textContent = "Center: " + azName(az) + " sky · altitude " + Math.round(alt) + "°" + (sensor.on && sensor.ok ? " (AR mode)" : " (manual mode)");
+  hudLoc.textContent = "Location: " + state.locName + " · Lat " + state.lat.toFixed(2) + "° · Lon " + state.lon.toFixed(2) + "°";
+  timeLabel.textContent = pad2(date.getHours()) + ":" + pad2(date.getMinutes());
+}
+
+/* ============================================================
+   Sensors (DeviceOrientation)
+   ============================================================ */
+var sensorDiag = { events: 0, lastTs: -1, lastOkAt: 0, reason: "" };
+var sensorStatusEl = document.getElementById("sensorStatus");
+function setSensorStatus(txt){ if(sensorStatusEl) sensorStatusEl.textContent = txt; }
+function onOrient(e){
+  var alpha = e.alpha;
+  if((alpha === null || alpha === undefined) && typeof e.webkitCompassHeading === "number" && isFinite(e.webkitCompassHeading)){
+    alpha = 360 - e.webkitCompassHeading; /* Restore heading from the iOS Safari compass heading */
+  }
+  if(alpha === null || alpha === undefined){
+    /* Some devices send only tilt with a null heading. In that case, apply tilt relative to the current view direction */
+    if(e.beta === null || e.beta === undefined || e.gamma === null || e.gamma === undefined) return;
+    alpha = view.az;
+    sensorDiag.tiltOnly = true;
+  }
+  if(e.timeStamp !== undefined && e.timeStamp === sensorDiag.lastTs) return; /* Thin out duplicate firing of absolute and regular events */
+  sensorDiag.lastTs = e.timeStamp;
+  sensorDiag.events++;
+  var a = rad(alpha), b = rad(e.beta || 0), g = rad(e.gamma || 0);
+  var ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), cg = Math.cos(g), sg = Math.sin(g);
+  var fwd = [-ca*sg - sa*sb*cg, -sa*sg + ca*sb*cg, -cb*cg];
+  var up  = [-sa*cb, ca*cb, sb];
+  var corr = rad(state.corr);
+  if(corr){
+    var cc = Math.cos(corr), sc = Math.sin(corr);
+    fwd = [fwd[0]*cc + fwd[1]*sc, -fwd[0]*sc + fwd[1]*cc, fwd[2]];
+    up  = [up[0]*cc + up[1]*sc, -up[0]*sc + up[1]*cc, up[2]];
+  }
+  if(!sensor.fwd){ sensor.fwd = fwd; sensor.up = up; }
+  else {
+    var t = 0.35;
+    for(var i=0;i<3;i++){ sensor.fwd[i] += (fwd[i]-sensor.fwd[i])*t; sensor.up[i] += (up[i]-sensor.up[i])*t; }
+    var l = vlen(sensor.fwd); sensor.fwd = [sensor.fwd[0]/l, sensor.fwd[1]/l, sensor.fwd[2]/l];
+  }
+  sensor.ok = true;
+  sensorDiag.lastOkAt = Date.now();
+  if(sensorDiag.tiltOnly) setSensorStatus("Receiving (direction unavailable, so only tilt is applied. Set the direction with the pad / drag)");
+  else setSensorStatus("Receiving (available in AR mode)");
+}
+var btnAR = document.getElementById("btnAR");
+function updateARBtn(){
+  btnAR.textContent = sensor.on ? "📡 AR: ON" : "📡 AR: OFF";
+  btnAR.classList.toggle("active", sensor.on);
+}
+var arFallbackEl = document.getElementById("arFallback");
+var arFailReasonEl = document.getElementById("arFailReason");
+function showARFallback(reason){
+  sensorDiag.reason = reason;
+  setSensorStatus("Unavailable: " + reason);
+  if(arFailReasonEl) arFailReasonEl.textContent = reason;
+  if(arFallbackEl) arFallbackEl.classList.add("show");
+  showPad(); /* Show the pad so devices without sensors can still look around */
+}
+function hideARFallback(){ if(arFallbackEl) arFallbackEl.classList.remove("show"); }
+function frameBlockedHint(){
+  try {
+    var pp = document.permissionsPolicy || document.featurePolicy;
+    if(pp && typeof pp.allowsFeature === "function"){
+      if(!pp.allowsFeature("accelerometer") || !pp.allowsFeature("gyroscope")){
+        return "Sensors may not be allowed by the frame (iframe) displaying this page.";
+      }
+    }
+  } catch(err){}
+  return "";
+}
+function startSensor(){
+  hideARFallback();
+  if(typeof DeviceOrientationEvent === "undefined"){
+    showARFallback("This device or browser does not support motion sensors (DeviceOrientation). AR does not work on tablets or computers without sensors.");
+    return;
+  }
+  if(window.isSecureContext === false){
+    showARFallback("Sensors are blocked because this page was not opened over a secure connection (HTTPS).");
+    return;
+  }
+  var begin = function(){
+    sensorDiag.events = 0; sensorDiag.lastTs = -1; sensorDiag.tiltOnly = false;
+    window.addEventListener("deviceorientationabsolute", onOrient, true);
+    window.addEventListener("deviceorientation", onOrient, true);
+    sensor.on = true; sensor.ok = false; sensor.fwd = null; sensor.up = null;
+    updateARBtn();
+    setSensorStatus("Waiting for sensor data… (try moving the device a little)");
+    toast("AR mode: checking the sensors — move the device…");
+    var tries = 0;
+    var watcher = setInterval(function(){
+      if(!sensor.on){ clearInterval(watcher); return; }
+      if(sensor.ok){
+        clearInterval(watcher);
+        hidePad();
+        toast(sensorDiag.tiltOnly ? "Started with the tilt sensor (adjust the direction with the pad / drag)" : "Started in AR mode");
+        return;
+      }
+      tries++;
+      if(tries === 1){
+        /* Re-listen once (on school tablets the first event can arrive late) */
+        window.removeEventListener("deviceorientationabsolute", onOrient, true);
+        window.removeEventListener("deviceorientation", onOrient, true);
+        window.addEventListener("deviceorientationabsolute", onOrient, true);
+        window.addEventListener("deviceorientation", onOrient, true);
+      }
+      if(tries >= 3){
+        clearInterval(watcher);
+        stopSensor();
+        var hint = frameBlockedHint();
+        showARFallback("No sensor data arrived (waited about 6 seconds). The device may have no sensors, motion sensors may be disabled by school management settings, or Motion sensors may be blocked in the browser's site settings." + (hint ? " " + hint : ""));
+      }
+    }, 2000);
+  };
+  var permFns = [];
+  if(typeof DeviceOrientationEvent.requestPermission === "function") permFns.push(DeviceOrientationEvent.requestPermission);
+  if(typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") permFns.push(DeviceMotionEvent.requestPermission);
+  if(permFns.length){
+    var chain = Promise.resolve("granted");
+    permFns.forEach(function(fn){
+      chain = chain.then(function(prev){
+        if(prev !== "granted") return prev;
+        return fn();
+      });
+    });
+    chain.then(function(res){
+      if(res === "granted") begin();
+      else showARFallback("Sensor permission was not granted (Allow may not have been tapped in the permission dialog, or permission may be blocked by the device's management settings).");
+    }).catch(function(){
+      showARFallback("An error occurred while requesting sensor permission. It may be blocked by the device's management settings.");
+    });
+  } else {
+    begin();
+  }
+}
+function stopSensor(){
+  window.removeEventListener("deviceorientationabsolute", onOrient, true);
+  window.removeEventListener("deviceorientation", onOrient, true);
+  sensor.on = false; sensor.ok = false;
+  updateARBtn();
+  if(!sensorDiag.reason) setSensorStatus("OFF (manual / Tablet Mode)");
+}
+btnAR.addEventListener("click", function(){ sensor.on ? stopSensor() : startSensor(); });
+document.getElementById("btnARRetry").addEventListener("click", function(){ hideARFallback(); startSensor(); });
+document.getElementById("btnARUseManual").addEventListener("click", function(){
+  hideARFallback(); showPad();
+  toast("Tablet Mode: look around with drag and the look-around pad");
+});
+document.getElementById("btnARFallbackClose").addEventListener("click", function(){ hideARFallback(); });
+
+/* ============================================================
+   Look-around pad (for devices without sensors: hold to rotate continuously, tap to move a little)
+   ============================================================ */
+var padEl = document.getElementById("pad");
+var padCenterEl = document.getElementById("padCenter");
+function showPad(){ if(padEl && !sensor.ok) padEl.classList.add("show"); }
+function hidePad(){ if(padEl) padEl.classList.remove("show"); }
+function refreshPadCenter(){
+  if(padCenterEl) padCenterEl.textContent = CARDINALS[Math.round(norm360(view.az)/45) % 8];
+}
+var padHold = null;
+function padStep(dAz, dAlt){
+  if(sensor.on) stopSensor();
+  inertia = null;
+  viewT.az = norm360(viewT.az + dAz);
+  viewT.alt = clamp(viewT.alt + dAlt, -85, 88);
+  refreshPadCenter();
+}
+function bindPadHold(id, dAz, dAlt){
+  var el = document.getElementById(id);
+  if(!el) return;
+  el.addEventListener("pointerdown", function(e){
+    e.preventDefault();
+    el.classList.add("holding");
+    padStep(dAz, dAlt);
+    var n = 0;
+    clearInterval(padHold);
+    padHold = setInterval(function(){ n++; padStep(dAz * (n > 6 ? 2.2 : 1), dAlt * (n > 6 ? 2.2 : 1)); }, 90);
+  });
+  ["pointerup","pointerleave","pointercancel"].forEach(function(ev){
+    el.addEventListener(ev, function(){ el.classList.remove("holding"); clearInterval(padHold); });
+  });
+}
+bindPadHold("padLeft", -6, 0);
+bindPadHold("padRight", 6, 0);
+bindPadHold("padUp", 0, 5);
+bindPadHold("padDown", 0, -5);
+padCenterEl.addEventListener("click", function(){ padStep(0,0); view.az = 180; view.alt = 32; viewT.az = 180; viewT.alt = 32; refreshPadCenter(); toast("Returned to the southern sky (altitude 32°)"); });
+padEl.querySelectorAll("[data-az]").forEach(function(b){
+  b.addEventListener("click", function(){
+    if(sensor.on) stopSensor();
+    viewT.az = parseFloat(b.getAttribute("data-az"));
+    if(viewT.alt < 5 || viewT.alt > 80) viewT.alt = 32;
+    refreshPadCenter();
+  });
+});
+document.getElementById("padClose").addEventListener("click", function(){ hidePad(); });
+document.getElementById("btnPadShow").addEventListener("click", function(){
+  if(padEl.classList.contains("show")) hidePad(); else { showPad(); refreshPadCenter(); }
+});
+refreshPadCenter();
+
+/* ============================================================
+   Location
+   ============================================================ */
+var locLabel = document.getElementById("locLabel"), latIn = document.getElementById("latIn"), lonIn = document.getElementById("lonIn");
+function refreshLocUI(){
+  locLabel.textContent = state.locName + " (Lat " + state.lat.toFixed(2) + "°, Lon " + state.lon.toFixed(2) + "°)";
+  latIn.value = state.lat.toFixed(2); lonIn.value = state.lon.toFixed(2);
+}
+function getLocation(quiet){
+  if(!navigator.geolocation){
+    if(!quiet) toast("Location services are not available on this device. Showing the sky for Sodegaura City");
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(function(pos){
+    state.lat = pos.coords.latitude; state.lon = pos.coords.longitude;
+    state.locName = "Current GPS location";
+    refreshLocUI();
+    if(!quiet) toast("Location acquired");
+  }, function(){
+    if(!quiet) toast("Could not get your location. Showing the sky for Sodegaura City");
+  }, { timeout: 8000, maximumAge: 600000 });
+}
+document.getElementById("btnGPS").addEventListener("click", function(){ getLocation(false); });
+document.getElementById("btnLocApply").addEventListener("click", function(){
+  var la = parseFloat(latIn.value), lo = parseFloat(lonIn.value);
+  if(isNaN(la) || isNaN(lo) || la < -90 || la > 90 || lo < -180 || lo > 180){ toast("Please check the latitude and longitude values"); return; }
+  state.lat = la; state.lon = lo; state.locName = "Entered location";
+  refreshLocUI(); toast("Observation location changed");
+});
+
+/* ============================================================
+   Time controls
+   ============================================================ */
+var timeSlider = document.getElementById("timeSlider");
+var btnPlay = document.getElementById("btnPlay");
+function setLive(){
+  state.live = true; state.playing = false; state.offsetMin = 0;
+  timeSlider.value = 0; btnPlay.textContent = "▶ Fast-forward"; btnPlay.classList.remove("active");
+}
+document.getElementById("btnNow").addEventListener("click", setLive);
+document.getElementById("btn21").addEventListener("click", function(){
+  var t = new Date(); t.setHours(21,0,0,0);
+  var off = (t.getTime() - Date.now())/60000;
+  if(off < -720){ t.setDate(t.getDate()+1); off = (t.getTime() - Date.now())/60000; }
+  state.live = false; state.offsetMin = clamp(off, -1440, 1440);
+  timeSlider.value = Math.round(state.offsetMin);
+  toast("Showing tonight's sky at 9:00 PM");
+});
+timeSlider.addEventListener("input", function(){
+  state.live = false; state.offsetMin = parseFloat(timeSlider.value);
+});
+btnPlay.addEventListener("click", function(){
+  if(state.playing){
+    state.playing = false; btnPlay.textContent = "▶ Fast-forward"; btnPlay.classList.remove("active");
+  } else {
+    if(state.live){ state.live = false; state.offsetMin = 0; }
+    state.playing = true; btnPlay.textContent = "⏸ Stop"; btnPlay.classList.add("active");
+    toast("Fast-forwarding (1 second = 1 minute)");
+  }
+});
+
+/* ============================================================
+   Advanced Settings sheet
+   ============================================================ */
+var settingsEl = document.getElementById("settings");
+document.getElementById("btnSettings").addEventListener("click", function(){
+  var willOpen = settingsEl.hidden;
+  closeAllSheets();
+  settingsEl.hidden = !willOpen;
+});
+document.getElementById("btnSettingsClose").addEventListener("click", function(){ settingsEl.hidden = true; });
+
+/* ============================================================
+   Floating UI (sheet open/close, hiding the UI)
+   ============================================================ */
+var SHEET_IDS = ["sheetSearch", "sheetList", "sheetTime", "sheetDisplay"];
+var SHEET_BTNS = { sheetSearch:"btnOpenSearch", sheetList:"btnOpenList", sheetTime:"btnOpenTime", sheetDisplay:"btnOpenDisplay" };
+function closeAllSheets(){
+  SHEET_IDS.forEach(function(id){
+    var el = document.getElementById(id); if(el) el.hidden = true;
+    var b = document.getElementById(SHEET_BTNS[id]);
+    if(b){ b.classList.remove("active"); b.setAttribute("aria-expanded", "false"); }
+  });
+}
+function toggleSheet(id){
+  var el = document.getElementById(id);
+  var willOpen = el.hidden;
+  closeAllSheets();
+  settingsEl.hidden = true;
+  if(willOpen){
+    el.hidden = false;
+    var b = document.getElementById(SHEET_BTNS[id]);
+    if(b){ b.classList.add("active"); b.setAttribute("aria-expanded", "true"); }
+    if(typeof refreshMarkUI === "function") refreshMarkUI();
+    if(id === "sheetList" && typeof refreshListUI === "function") refreshListUI();
+  }
+}
+Object.keys(SHEET_BTNS).forEach(function(id){
+  document.getElementById(SHEET_BTNS[id]).addEventListener("click", function(){ toggleSheet(id); });
+});
+document.querySelectorAll(".sheetClose").forEach(function(btn){
+  btn.addEventListener("click", function(){ closeAllSheets(); });
+});
+/* Hide / restore the UI (immersive view) */
+document.getElementById("btnHideUI").addEventListener("click", function(){
+  closeAllSheets(); settingsEl.hidden = true;
+  card.classList.remove("show");
+  document.body.classList.add("ui-hidden");
+});
+document.getElementById("btnShowUI").addEventListener("click", function(){
+  document.body.classList.remove("ui-hidden");
+});
+canvas.addEventListener("pointerdown", function(){
+  if(document.body.classList.contains("ui-hidden")) return;
+  /* When the sky is touched, close any open sheet (prioritize drag look-around) */
+  if(SHEET_IDS.some(function(id){ return !document.getElementById(id).hidden; })) closeAllSheets();
+});
+
+/* ============================================================
+   Display toggles, correction, field of view
+   ============================================================ */
+document.querySelectorAll(".chip").forEach(function(ch){
+  ch.addEventListener("click", function(){
+    var k = ch.getAttribute("data-t");
+    state.show[k] = !state.show[k];
+    ch.classList.toggle("on", state.show[k]);
+  });
+});
+var corrSlider = document.getElementById("corrSlider"), corrVal = document.getElementById("corrVal");
+corrSlider.addEventListener("input", function(){
+  state.corr = parseFloat(corrSlider.value);
+  corrVal.textContent = state.corr + "°";
+});
+var fovSlider = document.getElementById("fovSlider"), fovVal = document.getElementById("fovVal");
+fovSlider.addEventListener("input", function(){
+  state.fov = parseFloat(fovSlider.value);
+  fovVal.textContent = state.fov + "°";
+});
+var magSlider = document.getElementById("magSlider"), magVal = document.getElementById("magVal");
+magSlider.addEventListener("input", function(){
+  state.magLimit = parseFloat(magSlider.value);
+  magVal.textContent = "Up to mag " + state.magLimit.toFixed(1);
+});
+
+/* ============================================================
+   Find (guide)
+   ============================================================ */
+var searchSel = document.getElementById("searchSel");
+(function buildSearch(){
+  var html = "<option value=\"\">(No guidance)</option>";
+  html += "<optgroup label=\"Constellations\">";
+  Object.keys(CONS).forEach(function(cid){
+    if(conStars[cid] && LINES[cid]) html += "<option value=\"con:" + cid + "\">" + CONS[cid] + "</option>";
+  });
+  html += "</optgroup><optgroup label=\"Bright stars\">";
+  STARS.filter(function(s){ return s.name && s.mag <= 1.5; })
+    .sort(function(a,b){ return a.mag - b.mag; })
+    .forEach(function(s){ html += "<option value=\"star:" + s.key + "\">" + s.name + " (" + CONS[s.con] + ")</option>"; });
+  html += "</optgroup><optgroup label=\"Star patterns (names appear when complete)\">";
+  var seenFig = {};
+  FIGURES.forEach(function(fig){
+    fig.stars.forEach(function(k){
+      if(seenFig[k]) return; seenFig[k] = true;
+      var s = starByKey[k]; if(!s) return;
+      html += "<option value=\"star:" + k + "\">" + (s.name || BAYER[k] || k) + " (" + fig.name + ")</option>";
+    });
+  });
+  html += "</optgroup><optgroup label=\"Sun, Moon &amp; planets\">";
+  html += "<option value=\"body:sun\">Sun</option><option value=\"body:moon\">Moon</option>";
+  PLANETS.forEach(function(p){ html += "<option value=\"body:" + p.id + "\">" + p.name + "</option>"; });
+  html += "</optgroup><optgroup label=\"Messier objects (famous ones)\">";
+  MOBJS.filter(function(m){ return m.name || m.mag <= 7.0; }).sort(function(a,b){ return a.num - b.num; })
+    .forEach(function(m){ html += "<option value=\"dso:" + m.num + "\">M" + m.num + (m.name ? " " + m.name : " (" + m.type + ")") + "</option>"; });
+  html += "</optgroup>";
+  searchSel.innerHTML = html;
+})();
+searchSel.addEventListener("change", function(){
+  var v = searchSel.value;
+  if(!v){ state.guide = null; if(typeof refreshMarkUI === "function") refreshMarkUI(); return; }
+  var parts = v.split(":");
+  if(state.markMode && typeof setMarkMode === "function") setMarkMode(false); /* Starting guidance ends mark mode */
+  state.guide = { kind: parts[0], id: parts[1] };
+  var t = guideTargetPos();
+  if(t) toast("Guiding to " + t.name + ". Point your phone in the direction of the arrow");
+  if(typeof refreshMarkUI === "function") refreshMarkUI();
+  closeAllSheets(); /* After choosing, close the sheet to show more of the sky */
+});
+document.getElementById("btnGuideStop").addEventListener("click", function(){
+  state.guide = null; searchSel.value = "";
+  if(typeof refreshMarkUI === "function") refreshMarkUI();
+});
+
+/* ============================================================
+   Marking (leave a yellow arrow on a found star)
+   Pressing "📌 Mark" in the toolbar enters mark mode.
+   Neither the list nor Find guidance is shown; explore the sky freely,
+   and tap a star you found, or line it up with the center + and press "📌 Mark",
+   and a yellow arrow marker stays on that star.
+   ============================================================ */
+var markCountEl = document.getElementById("markCount");
+var celebrateEl = document.getElementById("celebrate"), celebrateTitle = document.getElementById("celebrateTitle"), celebrateSub = document.getElementById("celebrateSub"), celebrateTimer = null;
+function showCelebrate(fig){
+  celebrateTitle.textContent = fig.name + " has appeared!";
+  if(celebrateSub) celebrateSub.innerHTML = "White lines and the name are shown in the sky.<br />Follow the " + fig.stars.length + " yellow arrows.";
+  celebrateEl.classList.add("show");
+  clearTimeout(celebrateTimer);
+  celebrateTimer = setTimeout(function(){ celebrateEl.classList.remove("show"); }, 4600);
+}
+function updateMarkCount(){
+  var txt = state.marks.length + " marks";
+  markCountEl.textContent = txt;
+  var mb = document.getElementById("markBarCount");
+  if(mb) mb.textContent = state.marks.length;
+}
+/* Update the mark count and mark-mode display together */
+function refreshMarkUI(){
+  updateMarkCount();
+  var bar = document.getElementById("markBar");
+  if(bar) bar.classList.toggle("show", !!state.markMode);
+  var tb = document.getElementById("btnOpenMark");
+  if(tb){
+    tb.classList.toggle("active", !!state.markMode);
+    tb.setAttribute("aria-pressed", state.markMode ? "true" : "false");
+  }
+  var listSheet = document.getElementById("sheetList");
+  if(listSheet && !listSheet.hidden && typeof refreshListUI === "function") refreshListUI();
+}
+/* ============================================================
+   Star Explorer List (check your progress)
+   Opened from "📋 List" next to Find and Mark.
+   For each star pattern that is shown with white lines when complete,
+   you can see which stars are marked, how many remain, and whether it is complete.
+   ============================================================ */
+function escHtml(s){
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function starDisplayName(key){
+  var s = starByKey[key];
+  if(s && s.name) return s.name;
+  if(BAYER[key]) return BAYER[key];
+  return key;
+}
+function starConName(key){
+  var s = starByKey[key];
+  return s ? (CONS[s.con] || "") : "";
+}
+function figureMarkedCount(fig){
+  return fig.stars.filter(function(k){ return hasMark("star", k); }).length;
+}
+/* ============================================================
+   Title "Star Explorer Master"
+   Earned by completing all 5 star patterns.
+   Like the other mini-games, it is saved on this device,
+   and can be checked anytime on the title card of the start screen.
+   Marks themselves are kept only while the page is open, as before; only the title remains.
+   ============================================================ */
+var TITLE_NAME = "Star Explorer Master";
+var TITLE_KEY = "ar-seiza-title-v1";
+var titleMem = null;
+function loadTitle(){
+  if(titleMem) return titleMem;
+  try {
+    var raw = localStorage.getItem(TITLE_KEY);
+    if(raw){ var o = JSON.parse(raw); if(o && o.earned){ titleMem = o; return o; } }
+  } catch(e) {}
+  return null;
+}
+function saveTitle(){
+  var rec = { earned: true, name: TITLE_NAME, date: new Date().toISOString() };
+  titleMem = rec;
+  try { localStorage.setItem(TITLE_KEY, JSON.stringify(rec)); } catch(e) {}
+  return rec;
+}
+function hasTitle(){ return !!loadTitle(); }
+function allFiguresComplete(){
+  return FIGURES.every(function(fig){ return figureComplete(fig); });
+}
+function titleDateText(rec){
+  if(!rec || !rec.date) return "";
+  var d = new Date(rec.date);
+  if(isNaN(d.getTime())) return "";
+  return "Earned on " + MONTHS[d.getMonth()] + " " + d.getDate() + ", " + d.getFullYear();
+}
+function refreshTitleUI(){
+  var rec = loadTitle();
+  var card = document.getElementById("startTitleCard");
+  if(card){
+    card.classList.toggle("earned", !!rec);
+    var nm = document.getElementById("startTitleName");
+    if(nm) nm.textContent = rec ? ("🏆 " + TITLE_NAME) : TITLE_NAME;
+    var dt = document.getElementById("startTitleDate");
+    if(dt) dt.textContent = rec ? (titleDateText(rec) + " — earned") : "Not earned yet. Complete all the star patterns in the List to earn it.";
+  }
+  var banner = document.getElementById("listTitleBanner");
+  if(banner){
+    if(rec){
+      banner.hidden = false;
+      banner.innerHTML =
+        "<div class=\"tName\">🏆 Title earned: " + escHtml(TITLE_NAME) + "</div>" +
+        (allFiguresComplete() ? "<div class=\"tReport\">Tell your teacher</div>" : "") +
+        "<div class=\"tDate\">" + escHtml(titleDateText(rec)) + "</div>";
+    } else {
+      banner.hidden = true;
+      banner.innerHTML = "";
+    }
+  }
+}
+var grandEl = document.getElementById("grandCelebrate"), grandTimer = null;
+function showGrandCelebrate(){
+  if(!grandEl) return;
+  grandEl.classList.add("show");
+  clearTimeout(grandTimer);
+  grandTimer = setTimeout(function(){ grandEl.classList.remove("show"); }, 12000);
+}
+/* Award the title if everything is complete. Returns true only the first time */
+function checkAwardTitle(){
+  if(!allFiguresComplete()) return false;
+  if(hasTitle()){ refreshTitleUI(); return false; }
+  saveTitle();
+  refreshTitleUI();
+  if(typeof refreshListUI === "function") refreshListUI();
+  showGrandCelebrate();
+  return true;
+}
+var btnGrandClose = document.getElementById("btnGrandClose");
+if(btnGrandClose) btnGrandClose.addEventListener("click", function(){
+  if(grandEl) grandEl.classList.remove("show");
+  clearTimeout(grandTimer);
+});
+function refreshListUI(){
+  var summaryEl = document.getElementById("listSummary");
+  var container = document.getElementById("listContainer");
+  var otherEl = document.getElementById("listOther");
+  if(!summaryEl || !container) return;
+  var doneCount = 0;
+  var union = {}, unionTotal = 0, unionMarked = 0;
+  FIGURES.forEach(function(fig){
+    if(figureComplete(fig)) doneCount++;
+    fig.stars.forEach(function(k){ if(!union[k]){ union[k] = true; unionTotal++; } });
+  });
+  Object.keys(union).forEach(function(k){ if(hasMark("star", k)) unionMarked++; });
+  summaryEl.innerHTML =
+    "<span class=\"bigNum\">Completed " + doneCount + " / " + FIGURES.length + "</span>" +
+    "<span class=\"subNum\">Stars marked: " + unionMarked + " / " + unionTotal + "</span>" +
+    (doneCount === FIGURES.length ? "<span class=\"subNum\" style=\"color:#ffffff\">🎉 All complete!</span>" : "");
+  var html = "";
+  FIGURES.forEach(function(fig){
+    var got = figureMarkedCount(fig);
+    var total = fig.stars.length;
+    var done = got === total;
+    var pct = total ? Math.round(got / total * 100) : 0;
+    var badge, badgeCls = "";
+    if(done) badge = "✨ Complete — shown with white lines";
+    else if(got === 0){ badge = "Not started · 0 / " + total; }
+    else { badge = (total - got) + " to go (" + got + " / " + total + ")"; badgeCls = " progress"; }
+    html += "<div class=\"figCard" + (done ? " done" : "") + "\">";
+    html += "<div class=\"figHead\"><span class=\"figName\">" + escHtml(fig.name) + "</span><span class=\"figBadge" + badgeCls + "\">" + escHtml(badge) + "</span></div>";
+    html += "<div class=\"figBar\" aria-hidden=\"true\"><div class=\"figBarFill\" style=\"width:" + pct + "%\"></div></div>";
+    html += "<div class=\"figStars\">";
+    fig.stars.forEach(function(k){
+      var found = hasMark("star", k);
+      var nm = starDisplayName(k);
+      var cn = starConName(k);
+      html += "<div class=\"figStar" + (found ? " found" : "") + "\">";
+      html += "<span class=\"chk\" aria-hidden=\"true\">✓</span>";
+      html += "<span class=\"sname\">" + escHtml(nm) + "</span>";
+      if(cn && cn !== nm) html += "<span class=\"scon\">" + escHtml(cn) + "</span>";
+      if(found) html += "<span class=\"foundLabel\">✓ Marked</span>";
+      else html += "<button type=\"button\" class=\"guideBtn\" data-guide-star=\"" + escHtml(k) + "\">🔍 Guide</button>";
+      html += "</div>";
+    });
+    html += "</div>";
+    if(done) html += "<p class=\"figDoneNote\">✨ White lines and the name \"" + escHtml(fig.name) + "\" are shown in the sky</p>";
+    html += "</div>";
+  });
+  container.innerHTML = html;
+  container.querySelectorAll("[data-guide-star]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      var key = btn.getAttribute("data-guide-star");
+      if(!key || !starByKey[key]) return;
+      if(state.markMode) setMarkMode(false);
+      state.guide = { kind: "star", id: key };
+      if(searchSel) searchSel.value = "star:" + key;
+      closeAllSheets();
+      var t = guideTargetPos();
+      toast("Guiding to " + (t ? t.name : starDisplayName(key)) + ". Point your phone in the direction of the arrow");
+    });
+  });
+  if(otherEl){
+    var inFig = {};
+    FIGURES.forEach(function(fig){ fig.stars.forEach(function(k){ inFig[k] = true; }); });
+    var others = state.marks.filter(function(m){ return !(m.kind === "star" && inFig[m.id]); });
+    if(others.length){
+      var names = others.map(function(m){ return m.name; }).join(", ");
+      otherEl.innerHTML = "<p class=\"note\">Other marks (" + others.length + "): " + escHtml(names) + "</p>";
+    } else {
+      otherEl.innerHTML = "";
+    }
+  }
+  refreshTitleUI();
+}
+/* Start / end mark mode. When starting, stop Find guidance so you can explore freely */
+function setMarkMode(on){
+  state.markMode = !!on;
+  if(on){
+    state.guide = null; searchSel.value = "";
+    closeAllSheets(); settingsEl.hidden = true;
+    card.classList.remove("show"); selected = null;
+    toast("Marking: tap a star you found");
+  }
+  refreshMarkUI();
+}
+function clearAllMarks(){
+  if(!state.marks.length){ toast("There are no marks yet"); return; }
+  state.marks = [];
+  refreshMarkUI();
+  toast("All marks cleared");
+}
+/* Leave a yellow arrow marker on a found object (no guidance used) */
+function addMark(kind, id, name){
+  if(hasMark(kind, id)){ toast(name + " is already marked"); return; }
+  state.marks.push({ kind: kind, id: id, name: name });
+  var doneFig = null, progFig = null, progLeft = 0;
+  if(kind === "star"){
+    FIGURES.forEach(function(fig){
+      if(fig.stars.indexOf(id) < 0) return;
+      if(figureComplete(fig)) doneFig = fig;
+      else {
+        progFig = fig;
+        progLeft = fig.stars.filter(function(k){ return !hasMark("star", k); }).length;
+      }
+    });
+  }
+  refreshMarkUI();
+  var justAwarded = (typeof checkAwardTitle === "function") ? checkAwardTitle() : false;
+  if(justAwarded){
+    toast(name + " marked (" + state.marks.length + "). All star patterns are complete — you earned the " + TITLE_NAME + " title! Tell your teacher");
+  } else if(doneFig){
+    showCelebrate(doneFig);
+    toast(name + " marked (" + state.marks.length + "). The stars are complete and " + doneFig.name + " has appeared!" + (allFiguresComplete() && hasTitle() ? " Title already earned. Tell your teacher" : ""));
+  } else if(progFig){
+    toast(name + " marked (" + state.marks.length + "). " + progLeft + " more to complete " + progFig.name);
+  } else {
+    toast(name + " marked (" + state.marks.length + ")");
+  }
+}
+function removeMark(kind, id, name){
+  var k = markKey(kind, id);
+  state.marks = state.marks.filter(function(m){ return markKey(m.kind, m.id) !== k; });
+  refreshMarkUI();
+  toast("Removed the mark on " + name);
+}
+/* Mark / unmark the object tapped during mark mode */
+function toggleMarkForPick(best){
+  var kind, id, name;
+  if(best.type === "star"){ kind = "star"; id = best.star.key; name = best.star.name || BAYER[best.star.key] || CONS[best.star.con]; }
+  else if(best.type === "messier"){ kind = "dso"; id = String(best.dso.num); name = "M" + best.dso.num + (best.dso.name ? " " + best.dso.name : ""); }
+  else { kind = "body"; id = best.body.id; name = best.body.name; }
+  if(hasMark(kind, id)) removeMark(kind, id, name);
+  else addMark(kind, id, name);
+}
+/* Mark the object nearest the center (+) of the screen */
+function markCenter(){
+  if(!state.markMode) return;
+  var cx = W/2, cy = H/2, best = null, bd = 1e9;
+  pickList.forEach(function(p){
+    var d = Math.hypot(p.x - cx, p.y - cy);
+    if(d < bd){ bd = d; best = p; }
+  });
+  if(!best || bd > 90){
+    toast("No star near the center +. Line a star up with the + and press again");
+    return;
+  }
+  toggleMarkForPick(best);
+}
+document.getElementById("btnOpenMark").addEventListener("click", function(){ setMarkMode(!state.markMode); });
+document.getElementById("btnMarkCenter").addEventListener("click", markCenter);
+document.getElementById("btnMarkModeOff").addEventListener("click", function(){ setMarkMode(false); });
+document.getElementById("btnClearMarks").addEventListener("click", clearAllMarks);
+/* Entries to the list: also from the Find sheet, Display sheet, and the mark-mode bar (mark mode is kept) */
+document.getElementById("btnMarkBarList").addEventListener("click", function(){ toggleSheet("sheetList"); });
+document.getElementById("btnSearchToList").addEventListener("click", function(){ toggleSheet("sheetList"); });
+document.getElementById("btnDisplayToList").addEventListener("click", function(){ toggleSheet("sheetList"); });
+document.getElementById("btnListStartMark").addEventListener("click", function(){ setMarkMode(true); });
+refreshMarkUI();
+refreshListUI();
+refreshTitleUI();
+
+/* ============================================================
+   Information card
+   ============================================================ */
+var card = document.getElementById("card");
+function posText(alt, az){
+  if(alt < 0) return azName(az) + " · altitude " + Math.round(alt) + "° (below the horizon)";
+  return azName(az) + " sky · altitude " + Math.round(alt) + "°";
+}
+function showCard(o){
+  document.getElementById("cardName").textContent = o.name;
+  document.getElementById("cardRow1Key").textContent = o.k1;
+  document.getElementById("cardRow1").textContent = o.v1;
+  document.getElementById("cardRow2Key").textContent = o.k2;
+  document.getElementById("cardRow2").textContent = o.v2;
+  document.getElementById("cardRow3").textContent = posText(o.alt, o.az);
+  card.classList.add("show");
+}
+document.getElementById("cardClose").addEventListener("click", function(){
+  card.classList.remove("show"); selected = null;
+});
+function pick(x, y){
+  var best = null, bd = 1e9;
+  pickList.forEach(function(p){
+    var d = Math.hypot(p.x - x, p.y - y);
+    if(d < p.r && d < bd){ bd = d; best = p; }
+  });
+  if(!best){ card.classList.remove("show"); selected = null; return; }
+  /* In mark mode, tapping an object adds a yellow arrow marker to it (tap again to remove) */
+  if(state.markMode){ toggleMarkForPick(best); return; }
+  if(best.type === "star"){
+    var s = best.star; selected = s;
+    showCard({
+      name: s.name ? s.name : CONS[s.con] + " star",
+      k1: "Constellation", v1: BAYER[s.key] ? BAYER[s.key] : CONS[s.con],
+      k2: "Brightness", v2: s.mag.toFixed(1) + " mag",
+      alt: s.alt, az: s.az
+    });
+  } else if(best.type === "messier"){
+    var md3 = best.dso; selected = md3;
+    showCard({
+      name: "M" + md3.num + (md3.name ? " " + md3.name : ""),
+      k1: "Type", v1: md3.type,
+      k2: "Brightness", v2: md3.mag.toFixed(1) + " mag",
+      alt: md3.alt, az: md3.az
+    });
+  } else {
+    var b = best.body; selected = b;
+    if(b.kind === "moon"){
+      showCard({ name:"Moon", k1:"Type", v1:"Earth's satellite", k2:"Phase", v2:"About " + Math.round(b.illum*100) + "% illuminated", alt:b.alt, az:b.az });
+    } else if(b.kind === "sun"){
+      showCard({ name:"Sun", k1:"Type", v1:"Star", k2:"Brightness", v2:"-26.7 mag", alt:b.alt, az:b.az });
+    } else {
+      showCard({ name:b.name, k1:"Type", v1:"Planet", k2:"Brightness", v2:"About " + b.mag.toFixed(1) + " mag", alt:b.alt, az:b.az });
+    }
+  }
+}
+
+/* ============================================================
+   Drag (manual mode) and tap
+   ============================================================ */
+var drag = null;
+canvas.addEventListener("pointerdown", function(e){
+  inertia = null;
+  drag = { x:e.clientX, y:e.clientY, moved:0, az:viewT.az, alt:viewT.alt, hist:[{ t:performance.now(), az:viewT.az, alt:viewT.alt }] };
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener("pointermove", function(e){
+  if(!drag) return;
+  var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  drag.moved = Math.max(drag.moved, Math.hypot(dx, dy));
+  if(sensor.on) return;
+  var degPerPx = fovAnim / Math.max(1, H);
+  viewT.az = norm360(drag.az + dx * degPerPx * 1.4);
+  viewT.alt = clamp(drag.alt + dy * degPerPx * 1.4, -85, 88);
+  var nowH = performance.now();
+  drag.hist.push({ t:nowH, az:viewT.az, alt:viewT.alt });
+  while(drag.hist.length > 2 && nowH - drag.hist[0].t > 120) drag.hist.shift();
+});
+canvas.addEventListener("pointerup", function(e){
+  if(drag && drag.moved < 8) pick(e.clientX, e.clientY);
+  else if(drag && drag.hist.length > 1){
+    var h0 = drag.hist[0], h1 = drag.hist[drag.hist.length-1];
+    var dtH = (h1.t - h0.t)/1000;
+    if(dtH > 0.02){
+      var vAz = clamp(azDelta(h1.az, h0.az)/dtH, -260, 260);
+      var vAlt = clamp((h1.alt - h0.alt)/dtH, -260, 260);
+      if(Math.abs(vAz) > 25 || Math.abs(vAlt) > 25) inertia = { vAz:vAz, vAlt:vAlt };
+    }
+  }
+  drag = null;
+});
+canvas.addEventListener("wheel", function(e){
+  e.preventDefault();
+  state.fov = clamp(state.fov + (e.deltaY > 0 ? 4 : -4), 35, 100);
+  fovSlider.value = state.fov; fovVal.textContent = state.fov + "°";
+}, { passive:false });
+window.addEventListener("keydown", function(e){
+  if(sensor.on) return;
+  inertia = null;
+  if(e.key === "ArrowLeft") viewT.az = norm360(viewT.az - 4);
+  else if(e.key === "ArrowRight") viewT.az = norm360(viewT.az + 4);
+  else if(e.key === "ArrowUp") viewT.alt = clamp(viewT.alt + 3, -85, 88);
+  else if(e.key === "ArrowDown") viewT.alt = clamp(viewT.alt - 3, -85, 88);
+});
+
+/* ============================================================
+   Toast
+   ============================================================ */
+var toastEl = document.getElementById("toast"), toastTimer = null;
+function toast(msg){
+  toastEl.textContent = msg;
+  toastEl.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ toastEl.classList.remove("show"); }, 3400);
+}
+
+/* ============================================================
+   Start screen
+   ============================================================ */
+var startEl = document.getElementById("start");
+document.getElementById("btnStartManual").addEventListener("click", function(){
+  startEl.classList.add("hide");
+  showPad(); refreshPadCenter();
+  setSensorStatus("Using Tablet Mode (no sensors)");
+  toast("Tablet Mode: look around with drag and the look-around pad at the bottom right");
+});
+document.getElementById("btnStartAR").addEventListener("click", function(){
+  startEl.classList.add("hide");
+  startSensor();
+  getLocation(true);
+});
+
+/* ============================================================
+   Main loop
+   ============================================================ */
+var lastMs = performance.now();
+function loop(nowMs){
+  var dt = (nowMs - lastMs)/1000; lastMs = nowMs;
+  if(state.playing && !state.live){
+    state.offsetMin += dt * 1; /* 60x speed: 1 minute per second */
+    if(state.offsetMin >= 1440){ state.offsetMin = 1440; state.playing = false; btnPlay.textContent = "▶ Fast-forward"; btnPlay.classList.remove("active"); }
+    timeSlider.value = Math.round(state.offsetMin);
+  }
+  easeView(dt);
+  draw(nowMs);
+  requestAnimationFrame(loop);
+}
+resize();
+refreshLocUI();
+updateARBtn();
+setSensorStatus(typeof DeviceOrientationEvent === "undefined" ? "Sensors are not supported on this device or browser (please use Tablet Mode)" : "Not checked yet (checked when AR starts)");
+requestAnimationFrame(loop);
+</script>
+<footer aria-label="Copyright" style="position:fixed;left:50%;transform:translateX(-50%);bottom:2px;z-index:39;font-size:10px;line-height:1.4;color:#fff;background:rgba(10,18,32,.45);padding:2px 10px;border-radius:999px;pointer-events:none;white-space:nowrap;font-family:inherit;">© 2026 RyoOwl Sensei (Virtual Science Lab)</footer>
+</body>
+</html>
