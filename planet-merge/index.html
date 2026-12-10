@@ -7,8 +7,163 @@
   gtag('js', new Date());
   gtag('config', 'G-X8L9551TT9');
 </script>
+<!-- mobile-mode:start -->
+<style data-mm="css">
+/* ============================================================
+   携帯モード共通モジュール v1 (mobile-mode.css)
+   スマホ縦画面でプレイ画面を最大化し、操作しやすくする。
+   全ルールは body.mm-on のときだけ有効。mm-off では一切影響しない。
+   適用方法は README.md 参照。単一ファイル版にはインライン埋め込みする。
+   ============================================================ */
+
+/* --- 操作バー（📱切替 / ☰ドロワー / ⛶全画面）常時表示・最小限 --- */
+#mm-bar{
+  position:fixed; z-index:2147483000;
+  top:calc(env(safe-area-inset-top,0px) + 6px);
+  right:calc(env(safe-area-inset-right,0px) + 6px);
+  display:flex; gap:6px; align-items:center;
+  font-family:system-ui,-apple-system,"Hiragino Kaku Gothic ProN",sans-serif;
+}
+#mm-bar button{
+  min-width:40px; min-height:40px; padding:4px 8px;
+  border-radius:12px; border:1px solid rgba(255,255,255,.45);
+  background:rgba(10,16,30,.62); color:#fff;
+  font-size:17px; font-weight:700; line-height:1;
+  cursor:pointer; touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+  backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px);
+}
+#mm-bar button:active{ background:rgba(30,48,84,.85); }
+#mm-bar button[disabled]{ opacity:.35; cursor:default; }
+#mm-bar .mm-state{ font-size:10px; font-weight:700; letter-spacing:.04em; display:block; margin-top:2px; }
+#mm-btn-full{ display:none; }
+body.mm-on #mm-btn-full{ display:block; }
+#mm-btn-drawer{ display:none; }
+body.mm-on #mm-btn-drawer.mm-avail{ display:block; }
+body.mm-on #mm-btn-toggle{ background:rgba(20,83,45,.78); border-color:rgba(120,255,170,.6); }
+
+/* --- 携帯モード時の土台 --- */
+body.mm-on{
+  overscroll-behavior:none;
+  -webkit-tap-highlight-color:transparent;
+}
+/* アドレスバー伸縮で跳ねない高さ（対応ブラウザのみ上書き） */
+body.mm-on .mm-fill{ height:100vh; height:100dvh; }
+
+/* 指で押しやすい大きさ（ゲーム固有CSS・extraCssが優先される） */
+body.mm-on button,
+body.mm-on input[type="button"],
+body.mm-on input[type="submit"],
+body.mm-on select{
+  min-height:44px;
+  touch-action:manipulation;
+}
+body.mm-on input[type="text"],
+body.mm-on input[type="number"],
+body.mm-on textarea{
+  min-height:44px; font-size:16px; /* iOSの自動ズーム防止 */
+}
+
+/* --- ドロワー（タブ・ボタン列などを右から出すシートに変換） --- */
+body.mm-on .mm-drawer{
+  position:fixed !important;
+  top:0; right:0; bottom:0; left:auto !important;
+  width:min(78vw,300px) !important;
+  max-height:none !important;
+  padding:calc(env(safe-area-inset-top,0px) + 56px) 12px calc(env(safe-area-inset-bottom,0px) + 16px) !important;
+  overflow-y:auto; -webkit-overflow-scrolling:touch;
+  /* リスト（ドロワー）は確実に縦スクロールできるようにする。
+     ゲーム画面側の touch-action:none や overscroll 抑止に巻き込まれないよう明示 */
+  touch-action:pan-y; overscroll-behavior:contain;
+  background:rgba(10,16,30,.94) !important;
+  border-left:1px solid rgba(255,255,255,.25);
+  box-shadow:-8px 0 24px rgba(0,0,0,.5);
+  transform:translateX(105%);
+  transition:transform .25s ease;
+  z-index:2147482000;
+  display:flex; flex-direction:column; gap:8px;
+}
+body.mm-on .mm-drawer.mm-open{ transform:translateX(0) !important; }
+body.mm-on .mm-drawer button{ width:100%; min-height:48px; font-size:15px; }
+/* ドロワーへ移したHUDチップ等は横いっぱいの行として表示 */
+body.mm-on .mm-drawer .mm-drawer-extra{
+  width:100%; white-space:normal; box-sizing:border-box;
+  font-size:14px; line-height:1.5; padding:8px 10px;
+}
+#mm-scrim{
+  display:none; position:fixed; inset:0; z-index:2147481000;
+  background:rgba(0,0,0,.45);
+}
+body.mm-on #mm-scrim.mm-open{ display:block; }
+
+/* --- 折りたたみ（サイドパネル・説明などを下部シート見出し化） --- */
+.mm-collapse-head{ display:none; }
+body.mm-on .mm-collapse-head{
+  display:flex; align-items:center; justify-content:space-between;
+  width:100%; min-height:48px; margin:8px 0 0; padding:10px 14px;
+  border-radius:12px; border:1px solid rgba(255,255,255,.3);
+  background:rgba(10,16,30,.72); color:#fff;
+  font-size:15px; font-weight:700; text-align:left; cursor:pointer;
+  touch-action:manipulation; -webkit-tap-highlight-color:transparent;
+}
+body.mm-on .mm-collapsed{
+  display:none !important;
+}
+body.mm-on .mm-collapse-body{
+  max-height:70dvh; overflow-y:auto; -webkit-overflow-scrolling:touch;
+}
+
+/* --- 横スクロール1行化ユーティリティ（HUDチップ列など） --- */
+body.mm-on .mm-onerow{
+  flex-wrap:nowrap !important;
+  overflow-x:auto; overflow-y:hidden;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:none;
+}
+body.mm-on .mm-onerow::-webkit-scrollbar{ display:none; }
+body.mm-on .mm-onerow > *{ flex:0 0 auto; }
+
+/* 動きを減らす設定ではアニメーション無効 */
+@media (prefers-reduced-motion: reduce){
+  body.mm-on .mm-drawer{ transition:none; }
+}
+
+/* --- ドロワーから出した重要ボタン（常時表示） --- */
+#mm-promote{ display:none; }
+body.mm-on #mm-promote{
+  display:flex; flex-direction:column; gap:8px; align-items:flex-end;
+  position:fixed; right:calc(env(safe-area-inset-right,0px) + 14px);
+  bottom:calc(env(safe-area-inset-bottom,0px) + 136px);
+  z-index:2147480500;
+}
+body.mm-on #mm-promote button{
+  min-height:56px; font-size:16px; font-weight:800; padding:10px 18px;
+  border-radius:999px; box-shadow:0 6px 20px rgba(0,0,0,.5);
+}
+/* ドロワー（リスト）を開いている間は常時表示ボタンを隠す（重なり・タップ奪取防止） */
+body.mm-on.mm-drawer-open #mm-promote{ display:none !important; }
+
+/* --- 上下移動ナビ（全体画面⇔ミッション画面） --- */
+#mm-scrollnav{ display:none; }
+body.mm-on #mm-scrollnav.mm-show{
+  display:flex; gap:6px;
+  position:sticky; top:calc(env(safe-area-inset-top,0px) + 52px);
+  z-index:60; margin:4px 0;
+}
+body.mm-on #mm-scrollnav button{
+  flex:1; min-height:44px; padding:6px 8px;
+  border-radius:12px; border:1px solid rgba(255,255,255,.4);
+  background:rgba(10,16,30,.85); color:#fff;
+  font-size:15px; font-weight:800; line-height:1.2;
+  cursor:pointer; touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+  backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px);
+}
+body.mm-on #mm-scrollnav button:active{ background:rgba(30,48,84,.95); }
+</style>
+<!-- mobile-mode:end -->
 </head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Merge planets to build Jupiter in this free science puzzle game for junior high students. Make 3 Jupiters to become a Solar System Master while learning the planets’ sizes and order.">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1, viewport-fit=cover"><meta name="description" content="Merge planets to build Jupiter in this free science puzzle game for junior high students. Make 3 Jupiters to become a Solar System Master while learning the planets’ sizes and order.">
 <meta property="og:type" content="website"><meta property="og:title" content="Planet Merge! Jupiter Challenge DX: Space Exploration"><meta property="og:description" content="Merge planets to build Jupiter in this free science puzzle game for junior high students. Make 3 Jupiters to become a Solar System Master while learning the planets’ sizes and order."><meta property="og:url" content="https://shiromaru-lab.pages.dev/materials/wakusei-gattai-en"><meta property="og:image" content="https://shiromaru-lab.pages.dev/images/planet-merge-cover.png"><meta property="og:site_name" content="Virtual Science Lab"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="Planet Merge! Jupiter Challenge DX: Space Exploration"><meta name="twitter:description" content="Merge planets to build Jupiter in this free science puzzle game for junior high students. Make 3 Jupiters to become a Solar System Master while learning the planets’ sizes and order."><meta name="twitter:image" content="https://shiromaru-lab.pages.dev/images/planet-merge-cover.png"><title>Planet Merge! Jupiter Challenge DX: Space Exploration</title><style>*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#24375b,#090e20 75%);color:#fff;font-family:system-ui,sans-serif}main{max-width:900px;margin:auto;padding:12px}h1{font-size:clamp(22px,4vw,32px);margin:0;color:#ffda92}p{margin:8px 0}section{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}canvas{width:100%;max-width:430px;display:block;touch-action:none;background:#101b33;border:1px solid #7288b4;border-radius:12px}aside{flex:1;min-width:230px}.panel{background:#ffffff10;border:1px solid #ffffff24;border-radius:12px;padding:12px;margin-bottom:10px}button{background:#f8cf82;color:#18233b;border:0;border-radius:9px;padding:12px 16px;font-size:16px;font-weight:bold;cursor:pointer}#stats{font-size:20px;font-weight:bold}#msg{color:#ffda92;min-height:26px}ol{padding-left:28px;margin:8px 0}li{padding:3px}small{color:#b9c8e3}#ranktable{width:100%;border-collapse:collapse;font-size:14px}#ranktable th,#ranktable td{text-align:left;padding:7px 3px;border-bottom:1px solid #ffffff20}#ranktable td:nth-child(n+3){text-align:right}#nickname{width:100%;padding:10px;border-radius:7px;border:1px solid #829ac5;background:#14213a;color:white;font-size:16px}#ranknote{display:block;margin-top:8px}button:disabled{opacity:.5}#collection{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.planetcard{background:#ffffff12;border:1px solid #ffffff25;border-radius:9px;padding:7px 3px;text-align:center;font-size:12px}.planetcard button{background:none;color:white;padding:0;font-size:13px;width:100%}.planetcard canvas{width:48px;height:48px;margin:auto;border:0;background:transparent}.planetcard strong{display:block;color:#ffda92;font-size:16px}select{background:#14213a;color:white;padding:8px;border:1px solid #829ac5;border-radius:7px;font-size:15px}#combo{font-size:24px;color:#ffd875;font-weight:bold}#quiz button{display:block;width:100%;margin:6px 0;text-align:left}#badges{line-height:1.8}#coach{color:#c7e7ff}#game{max-height:68vh;object-fit:contain} @media(max-width:550px){#game{max-height:none} .planetcard{font-size:11px}} #specialCards{display:grid;grid-template-columns:repeat(2,1fr);gap:5px}#specialCards button{font-size:13px;padding:8px;background:#263d60;color:white;text-align:left}#missionTrack{height:36px;background:#34435e;position:relative;border-radius:8px;overflow:hidden}#missionTrack i{position:absolute;height:100%;background:#60bd91}#missionTrack b{position:absolute;width:4px;height:100%;background:white}
 #limitWarning{min-height:76px;box-sizing:border-box;border:2px solid #516b91;border-radius:10px;padding:7px 12px;margin:0 0 8px;background:#14253e;color:#e0eaff;display:flex;flex-direction:column;justify-content:center;gap:4px}#limitWarning strong{font-size:clamp(15px,2vw,21px);line-height:1.4}#limitWarning small{font-size:13px;line-height:1.4}#limitWarning[data-state="danger"]{border-color:#ff7474;background:#48212e;color:#ffe2e2}#limitWarning[data-state="shield"]{border-color:#ffd16e;background:#45391d;color:#ffe3a1}#limitMeter{height:7px;background:#ffffff25;border-radius:8px;overflow:hidden}#limitFill{height:100%;width:0;background:#ff7474;transition:width .1s linear}#limitWarning[data-state="shield"] #limitFill{background:#ffd16e}#limitWarning[data-state="safe"] #limitFill{background:#8db8de}
 .planetcard strong{white-space:nowrap}
@@ -183,4 +338,349 @@ for(var b=0;b<bs.length;b++)bs[b].addEventListener("click",save);
 <style>/* vsl-layout-fix-20261208 */
 .comicHeading,.comicViewer,#comicMission{max-width:1220px}
 </style>
+<!-- mobile-mode:start -->
+<script data-mm="config">window.MobileModeConfig={"collapse": [{"selector": ".fxColumn", "label": "🎁 Effects, badges & log"}, {"selector": ".collectionColumn", "label": "🪐 Planet collection"}, {"selector": ".gameExtras", "label": "⚙️ Settings, ranking & how to play"}], "extraCss": "body.mm-on #vslReco{ display:none !important; }\nbody.mm-on #gamePage{ padding:6px 8px calc(env(safe-area-inset-bottom,0px) + 10px); }\nbody.mm-on #gamePage>h1{ font-size:15px; line-height:1.3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin:2px 0; }\nbody.mm-on #gamePage>h1+p{ display:none; }\nbody.mm-on #gamePage .nav{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0 0 4px; padding-right:150px; min-height:44px; }\nbody.mm-on #gamePage .nav button{ min-height:44px; padding:6px 8px; font-size:12px; }\nbody.mm-on #stats{ display:flex; flex-wrap:nowrap; gap:6px; overflow-x:auto; scrollbar-width:none; margin:6px 0 4px; font-size:14px; }\nbody.mm-on #stats::-webkit-scrollbar{ display:none; }\nbody.mm-on #stats>div{ flex:1 0 auto; padding:4px 8px; font-size:14px; text-align:center; }\nbody.mm-on #stats small{ font-size:10px; display:block; }\nbody.mm-on .statusStrip{ font-size:12px; margin:2px 0; }\nbody.mm-on .playLayout{ display:block; }\nbody.mm-on #timeBonus{ padding:4px 8px; font-size:12px; margin-bottom:4px; }\nbody.mm-on #limitWarning{ padding:4px 8px; font-size:12px; margin-bottom:4px; }\nbody.mm-on canvas#game{ width:min(100%, calc((100dvh - 330px) * 0.75)); max-width:430px; max-height:calc(100dvh - 330px); height:auto; margin:0 auto; }\nbody.mm-on .playButtons{ position:sticky; bottom:calc(env(safe-area-inset-bottom,0px) + 6px); z-index:50; background:rgba(9,14,32,.85); padding:6px; border-radius:14px; }\nbody.mm-on .playButtons #drop{ flex:1; min-height:56px; font-size:18px; }\nbody.mm-on .playButtons #pause{ min-height:56px; font-size:15px; }\nbody.mm-on #msg{ font-size:13px; margin:4px 0; }\nbody.mm-on #combo{ font-size:13px; min-height:0; }\nbody.mm-on .panel{ padding:10px; }\nbody.mm-on #comicViewer img{ max-height:70dvh; object-fit:contain; }\nbody.mm-on #vslBackTop{ display:none; }\nbody.mm-on .statusStrip{ display:flex; gap:8px; align-items:center; }\nbody.mm-on #limitWarning small{ display:none; }\nbody.mm-on #timeBonus{ display:flex; justify-content:space-between; gap:8px; }\n\n/* --- 全体画面を1画面に収める圧縮（寄りすぎ解消） --- */\nbody.mm-on #gamePage>h1{ display:none; }\nbody.mm-on #gamePage .nav{ margin:0; min-height:44px; }\nbody.mm-on #stats{ margin:4px 0 2px; }\nbody.mm-on #stats>div{ padding:3px 6px; }\nbody.mm-on #stats strong{ font-size:19px; line-height:1.15; }\nbody.mm-on .statusStrip{ margin:0; font-size:11px; min-height:0; }\nbody.mm-on .statusStrip #playState{ padding:2px 8px; font-size:11px; }\nbody.mm-on #timeBonus{ padding:3px 8px; font-size:11px; margin:2px 0; }\nbody.mm-on #timeBonus strong{ font-size:13px; }\nbody.mm-on #limitWarning{ padding:3px 8px; margin:0 0 4px; min-height:0; }\nbody.mm-on #limitWarning #limitTitle{ font-size:12px; }\nbody.mm-on #limitWarning #limitMeter{ height:5px; margin-top:2px; }\nbody.mm-on canvas#game{ width:min(92vw, calc((100dvh - 335px) * 0.75)); max-width:400px; max-height:calc(100dvh - 335px); }\nbody.mm-on .playButtons{ margin-top:6px; }\nbody.mm-on #msg{ margin:2px 0 0; font-size:12px; }\nbody.mm-on #combo{ font-size:12px; }\nbody.mm-on .mm-collapse-head{ scroll-margin-top:108px; }\nbody.mm-on #gamePage{ padding-bottom:42dvh; }\n", "scrollNav": [{"selector": "#gamePage", "label": "▲ Board"}, {"selector": ".fxColumn", "label": "▼ Missions", "open": true}], "scrollNavInsertAfter": "#gamePage .nav", "scrollNavVisibleWhen": "#gamePage"};</script>
+<script data-mm="js">
+/* ============================================================
+   携帯モード共通モジュール v1 (mobile-mode.js)
+   使い方: このスクリプトの前に window.MobileModeConfig を定義する。
+   設定項目（すべて任意）:
+     drawerSelector      : ドロワー化する要素（タブ・ボタン列など）
+     drawerVisibleWhen   : ☰ボタンを出す条件セレクタ（その要素が表示中のときだけ）
+     collapse            : [{selector, label}] 折りたたみ対象と見出し文言
+     onerowSelectors     : 横スクロール1行化する要素（HUDチップ列など）
+     promoteSelectors    : ドロワーから出して常時表示する要素（ワープ等の重要ボタン）
+     drawerExtraSelectors: 携帯モード時にドロワー内へ移す要素（HUDチップ等。
+                           常時表示を必要最低限にし、タッチで開くパネルにまとめる）
+     scrollNav           : [{selector,label,open}] 上下移動ボタン（全体画面⇔ミッション画面等）。
+                           open:true なら折りたたみを開いてから移動する
+     scrollNavInsertAfter: scrollNavバーの挿入位置セレクタ（省略時はbody末尾）
+     scrollNavVisibleWhen: scrollNavバーを出す条件セレクタ（その要素が表示中のときだけ）
+     extraCss            : ゲーム固有CSS（body.mm-on スコープで書くこと）
+     labels              : {toggle, full, drawer, on, off, auto}
+     autoMaxWidth        : 自動ONにする最大幅px（既定768）
+   ボタンはすべて直接リスナー配線（インラインonclick不使用）。
+   ============================================================ */
+(function () {
+  'use strict';
+  var cfg = window.MobileModeConfig || {};
+  var labels = Object.assign(
+    { toggle: '📱', full: '⛶', drawer: '☰', on: 'ON', off: 'OFF', auto: 'AUTO' },
+    cfg.labels || {}
+  );
+  /* v2: v1で誤タップ等によりOFF固定された端末を自動判定に戻すためキーを更新。
+     初回は必ず自動判定（携帯ならON）から始まり、手動切替はその後も有効。 */
+  var PREF_KEY = 'mm-pref-v2';
+  var pref = 'auto';
+  try { pref = localStorage.getItem(PREF_KEY) || 'auto'; } catch (e) { /* 保存不可でも動作 */ }
+  if (pref !== 'on' && pref !== 'off') pref = 'auto';
+
+  var mq = window.matchMedia(
+    '(max-width:' + (cfg.autoMaxWidth || 768) + 'px), ' +
+    '(orientation:portrait) and (max-width:1024px)'
+  );
+
+  function isOn() {
+    if (pref === 'on') return true;
+    if (pref === 'off') return false;
+    return mq.matches;
+  }
+
+  /* --- ゲーム固有CSSの注入 --- */
+  if (cfg.extraCss) {
+    var st = document.createElement('style');
+    st.id = 'mm-extra';
+    st.textContent = cfg.extraCss;
+    document.head.appendChild(st);
+  }
+
+  /* --- 操作バー生成 --- */
+  var bar = document.createElement('div');
+  bar.id = 'mm-bar';
+
+  var btnDrawer = document.createElement('button');
+  btnDrawer.id = 'mm-btn-drawer';
+  btnDrawer.type = 'button';
+  btnDrawer.textContent = labels.drawer;
+  btnDrawer.setAttribute('aria-label', 'menu');
+
+  var btnFull = document.createElement('button');
+  btnFull.id = 'mm-btn-full';
+  btnFull.type = 'button';
+  btnFull.textContent = labels.full;
+  btnFull.setAttribute('aria-label', 'fullscreen');
+  var fsEnabled = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+  if (!fsEnabled) {
+    btnFull.disabled = true;
+    btnFull.title = 'fullscreen unavailable';
+  }
+
+  var btnToggle = document.createElement('button');
+  btnToggle.id = 'mm-btn-toggle';
+  btnToggle.type = 'button';
+  btnToggle.setAttribute('aria-label', 'mobile mode');
+  var toggleIcon = document.createElement('span');
+  toggleIcon.textContent = labels.toggle;
+  var toggleState = document.createElement('span');
+  toggleState.className = 'mm-state';
+  btnToggle.appendChild(toggleIcon);
+  btnToggle.appendChild(toggleState);
+
+  bar.appendChild(btnDrawer);
+  bar.appendChild(btnFull);
+  bar.appendChild(btnToggle);
+  document.body.appendChild(bar);
+
+  var scrim = document.createElement('div');
+  scrim.id = 'mm-scrim';
+  document.body.appendChild(scrim);
+
+  /* --- ドロワー --- */
+  var drawerEl = cfg.drawerSelector ? document.querySelector(cfg.drawerSelector) : null;
+  if (drawerEl) {
+    drawerEl.classList.add('mm-drawer');
+    btnDrawer.classList.add('mm-avail');
+  }
+  function setDrawer(open) {
+    if (!drawerEl) return;
+    drawerEl.classList.toggle('mm-open', open);
+    scrim.classList.toggle('mm-open', open);
+    /* 背景幕はドロワーの左側だけに敷く。ドロワーが画面セクション内の
+       スタッキングコンテキストに閉じ込められている作品では、幕がリスト全体を
+       覆ってボタンのタップを奪ってしまうため（月面で実証） */
+    scrim.style.right = open ? drawerEl.offsetWidth + 'px' : '0px';
+    /* ドロワー表示中は常時表示ボタン（ワープ等）を隠し、リスト上部のボタンと
+       重なってタップを奪わないようにする */
+    document.body.classList.toggle('mm-drawer-open', open);
+  }
+  btnDrawer.addEventListener('click', function () {
+    setDrawer(!drawerEl.classList.contains('mm-open'));
+  });
+  scrim.addEventListener('click', function () { setDrawer(false); });
+  if (drawerEl) {
+    /* ドロワー内のボタンを押したら閉じる（画面遷移系の操作を邪魔しない） */
+    drawerEl.addEventListener('click', function (e) {
+      if (e.target.closest('button')) setDrawer(false);
+    });
+  }
+
+  /* ☰ボタンの表示条件（例: ゲーム画面が表示中のときだけ） */
+  var visTimer = null;
+  function refreshDrawerBtn() {
+    if (!drawerEl) return;
+    var show = true;
+    if (cfg.drawerVisibleWhen) {
+      var el = document.querySelector(cfg.drawerVisibleWhen);
+      show = !!el && el.offsetParent !== null || (!!el && getComputedStyle(el).display !== 'none' && el.getClientRects().length > 0);
+    }
+    btnDrawer.style.visibility = show ? 'visible' : 'hidden';
+    promoteBox.style.visibility = show ? 'visible' : 'hidden';
+    if (!show) setDrawer(false);
+  }
+
+  /* --- 折りたたみ --- */
+  (cfg.collapse || []).forEach(function (item) {
+    var el = document.querySelector(item.selector);
+    if (!el || el.dataset.mmCollapse) return;
+    el.dataset.mmCollapse = '1';
+    el.classList.add('mm-collapse-body', 'mm-collapsed');
+    var head = document.createElement('button');
+    head.type = 'button';
+    head.className = 'mm-collapse-head';
+    var title = document.createElement('span');
+    title.textContent = item.label || '▼';
+    var arrow = document.createElement('span');
+    arrow.textContent = '▼';
+    head.appendChild(title);
+    head.appendChild(arrow);
+    el.parentNode.insertBefore(head, el);
+    head.addEventListener('click', function () {
+      var closed = el.classList.toggle('mm-collapsed');
+      arrow.textContent = closed ? '▼' : '▲';
+    });
+  });
+
+  /* --- 横スクロール1行化 --- */
+  (cfg.onerowSelectors || []).forEach(function (sel) {
+    document.querySelectorAll(sel).forEach(function (el) {
+      el.classList.add('mm-onerow');
+    });
+  });
+
+
+  /* --- 上下移動ナビ（全体画面⇔ミッション画面をスムーズに行き来） --- */
+  var scrollNav = null;
+  if (cfg.scrollNav && cfg.scrollNav.length) {
+    scrollNav = document.createElement('div');
+    scrollNav.id = 'mm-scrollnav';
+    cfg.scrollNav.forEach(function (item) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = item.label || '↕';
+      b.addEventListener('click', function () {
+        var el = document.querySelector(item.selector);
+        if (!el) return;
+        /* 折りたたみ対象なら見出し側へ移動し、open指定時は開いてから移動 */
+        var target = el;
+        if (el.classList.contains('mm-collapse-body')) {
+          var head = el.previousElementSibling;
+          if (head && head.classList.contains('mm-collapse-head')) target = head;
+          if (item.open && el.classList.contains('mm-collapsed') && target !== el) {
+            target.click();
+          }
+        }
+        var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        /* 開閉でレイアウトが変わる分を待ってから位置を測る */
+        setTimeout(function () {
+          var y = target.getBoundingClientRect().top + window.scrollY - 108;
+          window.scrollTo({ top: Math.max(0, y), behavior: reduce ? 'auto' : 'smooth' });
+        }, item.open ? 60 : 0);
+      });
+      scrollNav.appendChild(b);
+    });
+    var anchorEl = cfg.scrollNavInsertAfter
+      ? document.querySelector(cfg.scrollNavInsertAfter) : null;
+    if (anchorEl && anchorEl.parentNode) {
+      anchorEl.parentNode.insertBefore(scrollNav, anchorEl.nextSibling);
+    } else {
+      document.body.appendChild(scrollNav);
+    }
+  }
+  function refreshScrollNav() {
+    if (!scrollNav) return;
+    var show = true;
+    if (cfg.scrollNavVisibleWhen) {
+      var el = document.querySelector(cfg.scrollNavVisibleWhen);
+      show = !!el && getComputedStyle(el).display !== 'none' &&
+        el.getClientRects().length > 0;
+    }
+    scrollNav.classList.toggle('mm-show', show);
+  }
+
+  /* --- 重要ボタンをドロワーから出して常時表示 --- */
+  var promoteBox = document.createElement('div');
+  promoteBox.id = 'mm-promote';
+  document.body.appendChild(promoteBox);
+  var promoted = [];
+  (cfg.promoteSelectors || []).forEach(function (sel) {
+    document.querySelectorAll(sel).forEach(function (el) {
+      promoted.push({ el: el, parent: el.parentNode, next: el.nextSibling });
+    });
+  });
+  function applyPromote(on) {
+    promoted.forEach(function (it) {
+      if (on) {
+        if (it.el.parentNode !== promoteBox) promoteBox.appendChild(it.el);
+      } else if (it.el.parentNode === promoteBox) {
+        if (it.next && it.next.parentNode === it.parent) it.parent.insertBefore(it.el, it.next);
+        else it.parent.appendChild(it.el);
+      }
+    });
+  }
+
+  /* --- HUD等の要素をドロワー内へ移して常時表示を最低限にする --- */
+  var drawerExtras = [];
+  if (drawerEl) {
+    (cfg.drawerExtraSelectors || []).forEach(function (sel) {
+      document.querySelectorAll(sel).forEach(function (el) {
+        if (el === drawerEl || drawerEl.contains(el)) return;
+        drawerExtras.push({ el: el, parent: el.parentNode, next: el.nextSibling });
+      });
+    });
+  }
+  function applyDrawerExtras(on) {
+    if (!drawerEl) return;
+    if (on) {
+      /* ドロワー先頭へ、指定順のまままとめて入れる */
+      var anchor = drawerEl.firstChild;
+      drawerExtras.forEach(function (it) {
+        it.el.classList.add('mm-drawer-extra');
+        if (it.el.parentNode !== drawerEl) drawerEl.insertBefore(it.el, anchor);
+      });
+    } else {
+      drawerExtras.forEach(function (it) {
+        it.el.classList.remove('mm-drawer-extra');
+        if (it.el.parentNode === drawerEl) {
+          if (it.next && it.next.parentNode === it.parent) it.parent.insertBefore(it.el, it.next);
+          else it.parent.appendChild(it.el);
+        }
+      });
+    }
+  }
+
+  /* --- 状態反映 --- */
+  function apply() {
+    var on = isOn();
+    document.body.classList.toggle('mm-on', on);
+    applyPromote(on);
+    applyDrawerExtras(on);
+    if (!on) setDrawer(false);
+    toggleState.textContent =
+      pref === 'auto' ? labels.auto : (on ? labels.on : labels.off);
+    refreshDrawerBtn();
+    refreshScrollNav();
+    /* レイアウト変化をゲーム側に知らせる（canvasリサイズ等） */
+    window.dispatchEvent(new Event('resize'));
+  }
+
+  /* タップ: ON/OFF手動切替、ダブルタップ: 自動に戻す */
+  var lastTap = 0;
+  btnToggle.addEventListener('click', function () {
+    var now = Date.now();
+    if (now - lastTap < 350) {
+      pref = 'auto';
+    } else {
+      pref = isOn() ? 'off' : 'on';
+    }
+    lastTap = now;
+    try { localStorage.setItem(PREF_KEY, pref); } catch (e) { /* noop */ }
+    apply();
+  });
+
+  btnFull.addEventListener('click', function () {
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    } else {
+      var root = document.documentElement;
+      var req = root.requestFullscreen || root.webkitRequestFullscreen;
+      if (req) {
+        var p = req.call(root);
+        if (p && p.catch) p.catch(function () { /* 拒否されても無視 */ });
+      }
+    }
+  });
+
+  if (mq.addEventListener) mq.addEventListener('change', apply);
+  else if (mq.addListener) mq.addListener(apply);
+  window.addEventListener('orientationchange', function () {
+    setTimeout(apply, 60);
+  });
+  if (cfg.drawerVisibleWhen || cfg.scrollNavVisibleWhen) {
+    visTimer = setInterval(function () {
+      refreshDrawerBtn();
+      refreshScrollNav();
+    }, 600);
+  }
+
+  /* 公開API */
+  window.MobileMode = {
+    isOn: isOn,
+    set: function (on) {
+      pref = on ? 'on' : 'off';
+      try { localStorage.setItem(PREF_KEY, pref); } catch (e) { /* noop */ }
+      apply();
+    },
+    auto: function () {
+      pref = 'auto';
+      try { localStorage.setItem(PREF_KEY, pref); } catch (e) { /* noop */ }
+      apply();
+    },
+    openDrawer: function () { setDrawer(true); },
+    closeDrawer: function () { setDrawer(false); }
+  };
+
+  apply();
+})();
+</script>
+<!-- mobile-mode:end -->
 </html>
