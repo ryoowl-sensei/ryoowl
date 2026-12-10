@@ -422,6 +422,161 @@
 <meta name="twitter:title" content="AR Star Chart">
 <meta name="twitter:description" content="An AR star chart for exploring stars and constellations in the real sky. A free astronomy learning tool for junior high science that also works on tablets.">
 <meta name="twitter:image" content="https://shiromaru-lab.pages.dev/images/shiromaru.webp">
+<!-- mobile-mode:start -->
+<style data-mm="css">
+/* ============================================================
+   携帯モード共通モジュール v1 (mobile-mode.css)
+   スマホ縦画面でプレイ画面を最大化し、操作しやすくする。
+   全ルールは body.mm-on のときだけ有効。mm-off では一切影響しない。
+   適用方法は README.md 参照。単一ファイル版にはインライン埋め込みする。
+   ============================================================ */
+
+/* --- 操作バー（📱切替 / ☰ドロワー / ⛶全画面）常時表示・最小限 --- */
+#mm-bar{
+  position:fixed; z-index:2147483000;
+  top:calc(env(safe-area-inset-top,0px) + 6px);
+  right:calc(env(safe-area-inset-right,0px) + 6px);
+  display:flex; gap:6px; align-items:center;
+  font-family:system-ui,-apple-system,"Hiragino Kaku Gothic ProN",sans-serif;
+}
+#mm-bar button{
+  min-width:40px; min-height:40px; padding:4px 8px;
+  border-radius:12px; border:1px solid rgba(255,255,255,.45);
+  background:rgba(10,16,30,.62); color:#fff;
+  font-size:17px; font-weight:700; line-height:1;
+  cursor:pointer; touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+  backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px);
+}
+#mm-bar button:active{ background:rgba(30,48,84,.85); }
+#mm-bar button[disabled]{ opacity:.35; cursor:default; }
+#mm-bar .mm-state{ font-size:10px; font-weight:700; letter-spacing:.04em; display:block; margin-top:2px; }
+#mm-btn-full{ display:none; }
+body.mm-on #mm-btn-full{ display:block; }
+#mm-btn-drawer{ display:none; }
+body.mm-on #mm-btn-drawer.mm-avail{ display:block; }
+body.mm-on #mm-btn-toggle{ background:rgba(20,83,45,.78); border-color:rgba(120,255,170,.6); }
+
+/* --- 携帯モード時の土台 --- */
+body.mm-on{
+  overscroll-behavior:none;
+  -webkit-tap-highlight-color:transparent;
+}
+/* アドレスバー伸縮で跳ねない高さ（対応ブラウザのみ上書き） */
+body.mm-on .mm-fill{ height:100vh; height:100dvh; }
+
+/* 指で押しやすい大きさ（ゲーム固有CSS・extraCssが優先される） */
+body.mm-on button,
+body.mm-on input[type="button"],
+body.mm-on input[type="submit"],
+body.mm-on select{
+  min-height:44px;
+  touch-action:manipulation;
+}
+body.mm-on input[type="text"],
+body.mm-on input[type="number"],
+body.mm-on textarea{
+  min-height:44px; font-size:16px; /* iOSの自動ズーム防止 */
+}
+
+/* --- ドロワー（タブ・ボタン列などを右から出すシートに変換） --- */
+body.mm-on .mm-drawer{
+  position:fixed !important;
+  top:0; right:0; bottom:0; left:auto !important;
+  width:min(78vw,300px) !important;
+  max-height:none !important;
+  padding:calc(env(safe-area-inset-top,0px) + 56px) 12px calc(env(safe-area-inset-bottom,0px) + 16px) !important;
+  overflow-y:auto; -webkit-overflow-scrolling:touch;
+  /* リスト（ドロワー）は確実に縦スクロールできるようにする。
+     ゲーム画面側の touch-action:none や overscroll 抑止に巻き込まれないよう明示 */
+  touch-action:pan-y; overscroll-behavior:contain;
+  background:rgba(10,16,30,.94) !important;
+  border-left:1px solid rgba(255,255,255,.25);
+  box-shadow:-8px 0 24px rgba(0,0,0,.5);
+  transform:translateX(105%);
+  transition:transform .25s ease;
+  z-index:2147482000;
+  display:flex; flex-direction:column; gap:8px;
+}
+body.mm-on .mm-drawer.mm-open{ transform:translateX(0) !important; }
+body.mm-on .mm-drawer button{ width:100%; min-height:48px; font-size:15px; }
+/* ドロワーへ移したHUDチップ等は横いっぱいの行として表示 */
+body.mm-on .mm-drawer .mm-drawer-extra{
+  width:100%; white-space:normal; box-sizing:border-box;
+  font-size:14px; line-height:1.5; padding:8px 10px;
+}
+#mm-scrim{
+  display:none; position:fixed; inset:0; z-index:2147481000;
+  background:rgba(0,0,0,.45);
+}
+body.mm-on #mm-scrim.mm-open{ display:block; }
+
+/* --- 折りたたみ（サイドパネル・説明などを下部シート見出し化） --- */
+.mm-collapse-head{ display:none; }
+body.mm-on .mm-collapse-head{
+  display:flex; align-items:center; justify-content:space-between;
+  width:100%; min-height:48px; margin:8px 0 0; padding:10px 14px;
+  border-radius:12px; border:1px solid rgba(255,255,255,.3);
+  background:rgba(10,16,30,.72); color:#fff;
+  font-size:15px; font-weight:700; text-align:left; cursor:pointer;
+  touch-action:manipulation; -webkit-tap-highlight-color:transparent;
+}
+body.mm-on .mm-collapsed{
+  display:none !important;
+}
+body.mm-on .mm-collapse-body{
+  max-height:70dvh; overflow-y:auto; -webkit-overflow-scrolling:touch;
+}
+
+/* --- 横スクロール1行化ユーティリティ（HUDチップ列など） --- */
+body.mm-on .mm-onerow{
+  flex-wrap:nowrap !important;
+  overflow-x:auto; overflow-y:hidden;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:none;
+}
+body.mm-on .mm-onerow::-webkit-scrollbar{ display:none; }
+body.mm-on .mm-onerow > *{ flex:0 0 auto; }
+
+/* 動きを減らす設定ではアニメーション無効 */
+@media (prefers-reduced-motion: reduce){
+  body.mm-on .mm-drawer{ transition:none; }
+}
+
+/* --- ドロワーから出した重要ボタン（常時表示） --- */
+#mm-promote{ display:none; }
+body.mm-on #mm-promote{
+  display:flex; flex-direction:column; gap:8px; align-items:flex-end;
+  position:fixed; right:calc(env(safe-area-inset-right,0px) + 14px);
+  bottom:calc(env(safe-area-inset-bottom,0px) + 136px);
+  z-index:2147480500;
+}
+body.mm-on #mm-promote button{
+  min-height:56px; font-size:16px; font-weight:800; padding:10px 18px;
+  border-radius:999px; box-shadow:0 6px 20px rgba(0,0,0,.5);
+}
+/* ドロワー（リスト）を開いている間は常時表示ボタンを隠す（重なり・タップ奪取防止） */
+body.mm-on.mm-drawer-open #mm-promote{ display:none !important; }
+
+/* --- 上下移動ナビ（全体画面⇔ミッション画面） --- */
+#mm-scrollnav{ display:none; }
+body.mm-on #mm-scrollnav.mm-show{
+  display:flex; gap:6px;
+  position:sticky; top:calc(env(safe-area-inset-top,0px) + 52px);
+  z-index:60; margin:4px 0;
+}
+body.mm-on #mm-scrollnav button{
+  flex:1; min-height:44px; padding:6px 8px;
+  border-radius:12px; border:1px solid rgba(255,255,255,.4);
+  background:rgba(10,16,30,.85); color:#fff;
+  font-size:15px; font-weight:800; line-height:1.2;
+  cursor:pointer; touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+  backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px);
+}
+body.mm-on #mm-scrollnav button:active{ background:rgba(30,48,84,.95); }
+</style>
+<!-- mobile-mode:end -->
 </head>
   <body>
     <canvas id="sky"></canvas>
@@ -2477,5 +2632,350 @@ requestAnimationFrame(loop);
 
 <!-- vsl-reco: next recommendations -->
 <div id="vslReco" style="position:fixed;top:50px;right:10px;z-index:9000;font-family:system-ui,-apple-system,sans-serif;text-align:right;width:322px;max-width:94vw"><button type="button" onclick="var p=document.getElementById('vslRecoPanel');p.style.display=(p.style.display==='block')?'none':'block';" style="background:rgba(8,14,28,.78);color:#ffd76a;border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:5px 11px;font-size:11.5px;font-weight:700;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.4);opacity:.92">✨ You may also like ▾</button><div id="vslRecoPanel" style="display:none;margin:8px auto 0;background:rgba(8,14,28,.95);border:1px solid rgba(255,255,255,.25);border-radius:14px;padding:10px;box-shadow:0 8px 28px rgba(0,0,0,.5);width:100%;max-width:94vw;text-align:left;box-sizing:border-box"><div style="color:#ffd76a;font-weight:800;font-size:13px;margin:2px 2px 8px">✨ You may also like</div><a href="saigono-yakata-calendar-en.html" style="display:block;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:10px;padding:8px 11px;margin-bottom:8px;text-decoration:none"><span style="display:block;color:#fff;font-weight:700;font-size:14px">🏯 The Final Mansion — The Star Calendar Trials</span><span style="display:block;color:#bcd0ea;font-size:12px;margin-top:2px;line-height:1.45">Solve the trials, collect the letters, and open the final door</span></a><a href="magnitude-hunter.html" style="display:block;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:10px;padding:8px 11px;margin-bottom:8px;text-decoration:none"><span style="display:block;color:#fff;font-weight:700;font-size:14px">⭐ Magnitude Hunter</span><span style="display:block;color:#bcd0ea;font-size:12px;margin-top:2px;line-height:1.45">Tap the stars in order of brightness to catch them</span></a><a href="../index-en.html" style="display:block;text-align:center;color:#9fc2ff;font-size:12.5px;text-decoration:none;padding:5px 0 2px">🏠 Back to all activities</a></div></div>
+<!-- mobile-mode:start -->
+<script data-mm="config">window.MobileModeConfig={"drawerSelector": "#toolbar", "drawerExtraSelectors": ["#hud"], "extraCss": "body.mm-on #vslReco{ display:none !important; }\n\nbody.mm-on #topBar{ padding-right:calc(env(safe-area-inset-right,0px) + 178px); }\nbody.mm-on #btnAR{ min-height:44px; font-size:13px; padding:6px 10px; white-space:nowrap; }\nbody.mm-on #toolbar .toolbtn{ flex-direction:row; justify-content:flex-start; gap:10px; font-size:15px; padding:10px 12px; }\nbody.mm-on #toolbar .toolbtn .ic{ font-size:20px; }\nbody.mm-on #hud{ font-size:14px; line-height:1.5; }\nbody.mm-on #pad{ bottom:calc(env(safe-area-inset-bottom,0px) + 12px); right:calc(env(safe-area-inset-right,0px) + 10px); }\nbody.mm-on #guideBar{ top:calc(env(safe-area-inset-top,0px) + 56px); max-width:92vw; }\nbody.mm-on #markBar{ bottom:calc(env(safe-area-inset-bottom,0px) + 12px); max-width:94vw; flex-wrap:wrap; }\nbody.mm-on .sheet, body.mm-on #settings{ max-height:86dvh; overflow-y:auto; -webkit-overflow-scrolling:touch; }\nbody.mm-on #card{ max-height:60dvh; overflow-y:auto; }\nbody.mm-on .startCard{ max-height:92dvh; overflow-y:auto; padding-top:calc(env(safe-area-inset-top,0px) + 52px); }\n\nbody.mm-on #toolbar{ transform:translateX(105%); border-radius:0; }\nbody.mm-on #toolbar.mm-open{ transform:translateX(0); }\n\n@media (min-width:769px){ #topBar{ padding-right:76px; } }\n"};</script>
+<script data-mm="js">
+/* ============================================================
+   携帯モード共通モジュール v1 (mobile-mode.js)
+   使い方: このスクリプトの前に window.MobileModeConfig を定義する。
+   設定項目（すべて任意）:
+     drawerSelector      : ドロワー化する要素（タブ・ボタン列など）
+     drawerVisibleWhen   : ☰ボタンを出す条件セレクタ（その要素が表示中のときだけ）
+     collapse            : [{selector, label}] 折りたたみ対象と見出し文言
+     onerowSelectors     : 横スクロール1行化する要素（HUDチップ列など）
+     promoteSelectors    : ドロワーから出して常時表示する要素（ワープ等の重要ボタン）
+     drawerExtraSelectors: 携帯モード時にドロワー内へ移す要素（HUDチップ等。
+                           常時表示を必要最低限にし、タッチで開くパネルにまとめる）
+     scrollNav           : [{selector,label,open}] 上下移動ボタン（全体画面⇔ミッション画面等）。
+                           open:true なら折りたたみを開いてから移動する
+     scrollNavInsertAfter: scrollNavバーの挿入位置セレクタ（省略時はbody末尾）
+     scrollNavVisibleWhen: scrollNavバーを出す条件セレクタ（その要素が表示中のときだけ）
+     extraCss            : ゲーム固有CSS（body.mm-on スコープで書くこと）
+     labels              : {toggle, full, drawer, on, off, auto}
+     autoMaxWidth        : 自動ONにする最大幅px（既定768）
+   ボタンはすべて直接リスナー配線（インラインonclick不使用）。
+   ============================================================ */
+(function () {
+  'use strict';
+  var cfg = window.MobileModeConfig || {};
+  var labels = Object.assign(
+    { toggle: '📱', full: '⛶', drawer: '☰', on: 'ON', off: 'OFF', auto: 'AUTO' },
+    cfg.labels || {}
+  );
+  /* v2: v1で誤タップ等によりOFF固定された端末を自動判定に戻すためキーを更新。
+     初回は必ず自動判定（携帯ならON）から始まり、手動切替はその後も有効。 */
+  var PREF_KEY = 'mm-pref-v2';
+  var pref = 'auto';
+  try { pref = localStorage.getItem(PREF_KEY) || 'auto'; } catch (e) { /* 保存不可でも動作 */ }
+  if (pref !== 'on' && pref !== 'off') pref = 'auto';
+
+  var mq = window.matchMedia(
+    '(max-width:' + (cfg.autoMaxWidth || 768) + 'px), ' +
+    '(orientation:portrait) and (max-width:1024px)'
+  );
+
+  function isOn() {
+    if (pref === 'on') return true;
+    if (pref === 'off') return false;
+    return mq.matches;
+  }
+
+  /* --- ゲーム固有CSSの注入 --- */
+  if (cfg.extraCss) {
+    var st = document.createElement('style');
+    st.id = 'mm-extra';
+    st.textContent = cfg.extraCss;
+    document.head.appendChild(st);
+  }
+
+  /* --- 操作バー生成 --- */
+  var bar = document.createElement('div');
+  bar.id = 'mm-bar';
+
+  var btnDrawer = document.createElement('button');
+  btnDrawer.id = 'mm-btn-drawer';
+  btnDrawer.type = 'button';
+  btnDrawer.textContent = labels.drawer;
+  btnDrawer.setAttribute('aria-label', 'menu');
+
+  var btnFull = document.createElement('button');
+  btnFull.id = 'mm-btn-full';
+  btnFull.type = 'button';
+  btnFull.textContent = labels.full;
+  btnFull.setAttribute('aria-label', 'fullscreen');
+  var fsEnabled = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+  if (!fsEnabled) {
+    btnFull.disabled = true;
+    btnFull.title = 'fullscreen unavailable';
+  }
+
+  var btnToggle = document.createElement('button');
+  btnToggle.id = 'mm-btn-toggle';
+  btnToggle.type = 'button';
+  btnToggle.setAttribute('aria-label', 'mobile mode');
+  var toggleIcon = document.createElement('span');
+  toggleIcon.textContent = labels.toggle;
+  var toggleState = document.createElement('span');
+  toggleState.className = 'mm-state';
+  btnToggle.appendChild(toggleIcon);
+  btnToggle.appendChild(toggleState);
+
+  bar.appendChild(btnDrawer);
+  bar.appendChild(btnFull);
+  bar.appendChild(btnToggle);
+  document.body.appendChild(bar);
+
+  var scrim = document.createElement('div');
+  scrim.id = 'mm-scrim';
+  document.body.appendChild(scrim);
+
+  /* --- ドロワー --- */
+  var drawerEl = cfg.drawerSelector ? document.querySelector(cfg.drawerSelector) : null;
+  if (drawerEl) {
+    drawerEl.classList.add('mm-drawer');
+    btnDrawer.classList.add('mm-avail');
+  }
+  function setDrawer(open) {
+    if (!drawerEl) return;
+    drawerEl.classList.toggle('mm-open', open);
+    scrim.classList.toggle('mm-open', open);
+    /* 背景幕はドロワーの左側だけに敷く。ドロワーが画面セクション内の
+       スタッキングコンテキストに閉じ込められている作品では、幕がリスト全体を
+       覆ってボタンのタップを奪ってしまうため（月面で実証） */
+    scrim.style.right = open ? drawerEl.offsetWidth + 'px' : '0px';
+    /* ドロワー表示中は常時表示ボタン（ワープ等）を隠し、リスト上部のボタンと
+       重なってタップを奪わないようにする */
+    document.body.classList.toggle('mm-drawer-open', open);
+  }
+  btnDrawer.addEventListener('click', function () {
+    setDrawer(!drawerEl.classList.contains('mm-open'));
+  });
+  scrim.addEventListener('click', function () { setDrawer(false); });
+  if (drawerEl) {
+    /* ドロワー内のボタンを押したら閉じる（画面遷移系の操作を邪魔しない） */
+    drawerEl.addEventListener('click', function (e) {
+      if (e.target.closest('button')) setDrawer(false);
+    });
+  }
+
+  /* ☰ボタンの表示条件（例: ゲーム画面が表示中のときだけ） */
+  var visTimer = null;
+  function refreshDrawerBtn() {
+    if (!drawerEl) return;
+    var show = true;
+    if (cfg.drawerVisibleWhen) {
+      var el = document.querySelector(cfg.drawerVisibleWhen);
+      show = !!el && el.offsetParent !== null || (!!el && getComputedStyle(el).display !== 'none' && el.getClientRects().length > 0);
+    }
+    btnDrawer.style.visibility = show ? 'visible' : 'hidden';
+    promoteBox.style.visibility = show ? 'visible' : 'hidden';
+    if (!show) setDrawer(false);
+  }
+
+  /* --- 折りたたみ --- */
+  (cfg.collapse || []).forEach(function (item) {
+    var el = document.querySelector(item.selector);
+    if (!el || el.dataset.mmCollapse) return;
+    el.dataset.mmCollapse = '1';
+    el.classList.add('mm-collapse-body', 'mm-collapsed');
+    var head = document.createElement('button');
+    head.type = 'button';
+    head.className = 'mm-collapse-head';
+    var title = document.createElement('span');
+    title.textContent = item.label || '▼';
+    var arrow = document.createElement('span');
+    arrow.textContent = '▼';
+    head.appendChild(title);
+    head.appendChild(arrow);
+    el.parentNode.insertBefore(head, el);
+    head.addEventListener('click', function () {
+      var closed = el.classList.toggle('mm-collapsed');
+      arrow.textContent = closed ? '▼' : '▲';
+    });
+  });
+
+  /* --- 横スクロール1行化 --- */
+  (cfg.onerowSelectors || []).forEach(function (sel) {
+    document.querySelectorAll(sel).forEach(function (el) {
+      el.classList.add('mm-onerow');
+    });
+  });
+
+
+  /* --- 上下移動ナビ（全体画面⇔ミッション画面をスムーズに行き来） --- */
+  var scrollNav = null;
+  if (cfg.scrollNav && cfg.scrollNav.length) {
+    scrollNav = document.createElement('div');
+    scrollNav.id = 'mm-scrollnav';
+    cfg.scrollNav.forEach(function (item) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = item.label || '↕';
+      b.addEventListener('click', function () {
+        var el = document.querySelector(item.selector);
+        if (!el) return;
+        /* 折りたたみ対象なら見出し側へ移動し、open指定時は開いてから移動 */
+        var target = el;
+        if (el.classList.contains('mm-collapse-body')) {
+          var head = el.previousElementSibling;
+          if (head && head.classList.contains('mm-collapse-head')) target = head;
+          if (item.open && el.classList.contains('mm-collapsed') && target !== el) {
+            target.click();
+          }
+        }
+        var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        /* 開閉でレイアウトが変わる分を待ってから位置を測る */
+        setTimeout(function () {
+          var y = target.getBoundingClientRect().top + window.scrollY - 108;
+          window.scrollTo({ top: Math.max(0, y), behavior: reduce ? 'auto' : 'smooth' });
+        }, item.open ? 60 : 0);
+      });
+      scrollNav.appendChild(b);
+    });
+    var anchorEl = cfg.scrollNavInsertAfter
+      ? document.querySelector(cfg.scrollNavInsertAfter) : null;
+    if (anchorEl && anchorEl.parentNode) {
+      anchorEl.parentNode.insertBefore(scrollNav, anchorEl.nextSibling);
+    } else {
+      document.body.appendChild(scrollNav);
+    }
+  }
+  function refreshScrollNav() {
+    if (!scrollNav) return;
+    var show = true;
+    if (cfg.scrollNavVisibleWhen) {
+      var el = document.querySelector(cfg.scrollNavVisibleWhen);
+      show = !!el && getComputedStyle(el).display !== 'none' &&
+        el.getClientRects().length > 0;
+    }
+    scrollNav.classList.toggle('mm-show', show);
+  }
+
+  /* --- 重要ボタンをドロワーから出して常時表示 --- */
+  var promoteBox = document.createElement('div');
+  promoteBox.id = 'mm-promote';
+  document.body.appendChild(promoteBox);
+  var promoted = [];
+  (cfg.promoteSelectors || []).forEach(function (sel) {
+    document.querySelectorAll(sel).forEach(function (el) {
+      promoted.push({ el: el, parent: el.parentNode, next: el.nextSibling });
+    });
+  });
+  function applyPromote(on) {
+    promoted.forEach(function (it) {
+      if (on) {
+        if (it.el.parentNode !== promoteBox) promoteBox.appendChild(it.el);
+      } else if (it.el.parentNode === promoteBox) {
+        if (it.next && it.next.parentNode === it.parent) it.parent.insertBefore(it.el, it.next);
+        else it.parent.appendChild(it.el);
+      }
+    });
+  }
+
+  /* --- HUD等の要素をドロワー内へ移して常時表示を最低限にする --- */
+  var drawerExtras = [];
+  if (drawerEl) {
+    (cfg.drawerExtraSelectors || []).forEach(function (sel) {
+      document.querySelectorAll(sel).forEach(function (el) {
+        if (el === drawerEl || drawerEl.contains(el)) return;
+        drawerExtras.push({ el: el, parent: el.parentNode, next: el.nextSibling });
+      });
+    });
+  }
+  function applyDrawerExtras(on) {
+    if (!drawerEl) return;
+    if (on) {
+      /* ドロワー先頭へ、指定順のまままとめて入れる */
+      var anchor = drawerEl.firstChild;
+      drawerExtras.forEach(function (it) {
+        it.el.classList.add('mm-drawer-extra');
+        if (it.el.parentNode !== drawerEl) drawerEl.insertBefore(it.el, anchor);
+      });
+    } else {
+      drawerExtras.forEach(function (it) {
+        it.el.classList.remove('mm-drawer-extra');
+        if (it.el.parentNode === drawerEl) {
+          if (it.next && it.next.parentNode === it.parent) it.parent.insertBefore(it.el, it.next);
+          else it.parent.appendChild(it.el);
+        }
+      });
+    }
+  }
+
+  /* --- 状態反映 --- */
+  function apply() {
+    var on = isOn();
+    document.body.classList.toggle('mm-on', on);
+    applyPromote(on);
+    applyDrawerExtras(on);
+    if (!on) setDrawer(false);
+    toggleState.textContent =
+      pref === 'auto' ? labels.auto : (on ? labels.on : labels.off);
+    refreshDrawerBtn();
+    refreshScrollNav();
+    /* レイアウト変化をゲーム側に知らせる（canvasリサイズ等） */
+    window.dispatchEvent(new Event('resize'));
+  }
+
+  /* タップ: ON/OFF手動切替、ダブルタップ: 自動に戻す */
+  var lastTap = 0;
+  btnToggle.addEventListener('click', function () {
+    var now = Date.now();
+    if (now - lastTap < 350) {
+      pref = 'auto';
+    } else {
+      pref = isOn() ? 'off' : 'on';
+    }
+    lastTap = now;
+    try { localStorage.setItem(PREF_KEY, pref); } catch (e) { /* noop */ }
+    apply();
+  });
+
+  btnFull.addEventListener('click', function () {
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    } else {
+      var root = document.documentElement;
+      var req = root.requestFullscreen || root.webkitRequestFullscreen;
+      if (req) {
+        var p = req.call(root);
+        if (p && p.catch) p.catch(function () { /* 拒否されても無視 */ });
+      }
+    }
+  });
+
+  if (mq.addEventListener) mq.addEventListener('change', apply);
+  else if (mq.addListener) mq.addListener(apply);
+  window.addEventListener('orientationchange', function () {
+    setTimeout(apply, 60);
+  });
+  if (cfg.drawerVisibleWhen || cfg.scrollNavVisibleWhen) {
+    visTimer = setInterval(function () {
+      refreshDrawerBtn();
+      refreshScrollNav();
+    }, 600);
+  }
+
+  /* 公開API */
+  window.MobileMode = {
+    isOn: isOn,
+    set: function (on) {
+      pref = on ? 'on' : 'off';
+      try { localStorage.setItem(PREF_KEY, pref); } catch (e) { /* noop */ }
+      apply();
+    },
+    auto: function () {
+      pref = 'auto';
+      try { localStorage.setItem(PREF_KEY, pref); } catch (e) { /* noop */ }
+      apply();
+    },
+    openDrawer: function () { setDrawer(true); },
+    closeDrawer: function () { setDrawer(false); }
+  };
+
+  apply();
+})();
+</script>
+<!-- mobile-mode:end -->
 </body>
 </html>
